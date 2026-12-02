@@ -249,31 +249,29 @@ static struct surface_t * surface_alloc_from_buf_png(const void * buf, int len)
 		{
 			if(pngd_decode(buf, len, s->pixels, s->stride))
 			{
-				for(int i = 0; i < s->pixlen; i += 4)
+				uint32_t * p = (uint32_t *)s->pixels;
+				int n = s->pixlen >> 2;
+				for(int i = 0; i < n; i++, p++)
 				{
-					uint8_t * p = (uint8_t *)s->pixels + i;
-					uint8_t alpha = p[3];
-					uint32_t pixel;
-
+					uint8_t * q = (uint8_t *)p;
+					uint8_t alpha = q[3];
 					if(alpha == 0)
 					{
-						pixel = 0;
+						*p = 0;
 					}
 					else
 					{
-						uint8_t red = p[0];
-						uint8_t green = p[1];
-						uint8_t blue = p[2];
-
+						uint8_t red = q[0];
+						uint8_t green = q[1];
+						uint8_t blue = q[2];
 						if(alpha != 0xff)
 						{
 							red = XDIV255(red * alpha);
 							green = XDIV255(green * alpha);
 							blue = XDIV255(blue * alpha);
 						}
-						pixel = ((uint32_t)alpha << 24) | ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
+						*p = ((uint32_t)alpha << 24) | ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
 					}
-					xos_memcpy(p, &pixel, sizeof(uint32_t));
 				}
 				return s;
 			}
@@ -828,7 +826,10 @@ void surface_get_pixel(struct surface_t * s, int x, int y, struct color_t * c)
 		}
 		else
 		{
-			xos_memset(&c, 0, sizeof(struct color_t));
+			c->r = 0;
+			c->g = 0;
+			c->b = 0;
+			c->a = 0;
 		}
 	}
 }
