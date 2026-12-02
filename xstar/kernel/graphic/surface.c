@@ -22,8 +22,6 @@
  * SOFTWARE.
  */
 
-#include <png.h>
-#include <pngstruct.h>
 #include <jpeglib.h>
 #include <jerror.h>
 #include <xos/xos.h>
@@ -240,291 +238,73 @@ static struct surface_t * surface_alloc_from_xfs_qoi(struct xfs_context_t * ctx,
 	return s;
 }
 
-static void premultiply_data(png_structp png, png_row_infop row_info, png_bytep data)
+static struct surface_t * surface_alloc_from_buf_png(const void * buf, int len)
 {
-	for(unsigned int i = 0; i < row_info->rowbytes; i += 4)
-	{
-		uint8_t * base = &data[i];
-		uint8_t alpha = base[3];
-		uint32_t p;
+	int width, height;
 
-		if(alpha == 0)
+	if(pngd_info(buf, len, &width, &height))
+	{
+		struct surface_t * s = surface_alloc(width, height);
+		if(s)
 		{
-			p = 0;
-		}
-		else
-		{
-			uint8_t red = base[0];
-			uint8_t green = base[1];
-			uint8_t blue = base[2];
-			if(alpha != 0xff)
+			if(pngd_decode(buf, len, s->pixels, s->stride))
 			{
-				red = XDIV255(alpha * red);
-				green = XDIV255(alpha * green);
-				blue = XDIV255(alpha * blue);
+				for(int i = 0; i < s->pixlen; i += 4)
+				{
+					uint8_t * p = (uint8_t *)s->pixels + i;
+					uint8_t alpha = p[3];
+					uint32_t pixel;
+
+					if(alpha == 0)
+					{
+						pixel = 0;
+					}
+					else
+					{
+						uint8_t red = p[0];
+						uint8_t green = p[1];
+						uint8_t blue = p[2];
+
+						if(alpha != 0xff)
+						{
+							red = XDIV255(red * alpha);
+							green = XDIV255(green * alpha);
+							blue = XDIV255(blue * alpha);
+						}
+						pixel = ((uint32_t)alpha << 24) | ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
+					}
+					xos_memcpy(p, &pixel, sizeof(uint32_t));
+				}
+				return s;
 			}
-			p = (alpha << 24) | (red << 16) | (green << 8) | (blue << 0);
+			surface_free(s);
 		}
-		xos_memcpy(base, &p, sizeof(uint32_t));
 	}
-}
-
-static void convert_bytes_to_data(png_structp png, png_row_infop row_info, png_bytep data)
-{
-	for(unsigned int i = 0; i < row_info->rowbytes; i += 4)
-	{
-		uint8_t * base = &data[i];
-		uint8_t red = base[0];
-		uint8_t green = base[1];
-		uint8_t blue = base[2];
-		uint32_t pixel = (0xff << 24) | (red << 16) | (green << 8) | (blue << 0);
-		xos_memcpy(base, &pixel, sizeof(uint32_t));
-	}
-}
-
-static void png_xfs_read_data(png_structp png, png_bytep data, size_t length)
-{
-	if(png == NULL)
-		return;
-	size_t check = xfs_read((struct xfs_file_t *)png->io_ptr, data, length);
-	if(check != length)
-		png_error(png, "Read Error");
-}
-
-static void png_silent_error(png_structp png, png_const_charp msg)
-{
-	png_longjmp(png, 1);
-}
-
-static void png_silent_warning(png_structp png, png_const_charp msg)
-{
+	return NULL;
 }
 
 static struct surface_t * surface_alloc_from_xfs_png(struct xfs_context_t * ctx, const char * filename)
 {
-	struct surface_t * s;
-	png_struct * png;
-	png_info * info;
-	png_byte * data = NULL;
-	png_byte ** row_pointers = NULL;
-	png_uint_32 png_width, png_height;
-	int depth, color_type, interlace, stride;
-	unsigned int i;
-	struct xfs_file_t * file;
+	struct surface_t * s = NULL;
+	struct xfs_file_t * file = xfs_open_read(ctx, filename);
 
-	if(!(file = xfs_open_read(ctx, filename)))
-		return NULL;
-
-	png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-	if(!png)
+	if(file)
 	{
+		int64_t len = xfs_length(file);
+
+		if(len > 0 && len <= 0x7fffffff)
+		{
+			void * buf = xos_mem_malloc(len);
+
+			if(buf)
+			{
+				if(xfs_read(file, buf, len) == len)
+					s = surface_alloc_from_buf_png(buf, len);
+				xos_mem_free(buf);
+			}
+		}
 		xfs_close(file);
-		return NULL;
 	}
-
-	png_set_error_fn(png, NULL, png_silent_error, png_silent_warning);
-
-	info = png_create_info_struct(png);
-	if(!info)
-	{
-		xfs_close(file);
-		png_destroy_read_struct(&png, NULL, NULL);
-		return NULL;
-	}
-
-	png_set_read_fn(png, file, png_xfs_read_data);
-
-#ifdef PNG_SETJMP_SUPPORTED
-	if(setjmp(png_jmpbuf(png)))
-	{
-		png_destroy_read_struct(&png, &info, NULL);
-		xfs_close(file);
-		return NULL;
-	}
-#endif
-
-	png_read_info(png, info);
-	png_get_IHDR(png, info, &png_width, &png_height, &depth, &color_type, &interlace, NULL, NULL);
-
-	if(color_type == PNG_COLOR_TYPE_PALETTE)
-		png_set_palette_to_rgb(png);
-	if(color_type == PNG_COLOR_TYPE_GRAY)
-	{
-#if PNG_LIBPNG_VER >= 10209
-		png_set_expand_gray_1_2_4_to_8(png);
-#else
-		png_set_gray_1_2_4_to_8(png);
-#endif
-	}
-	if(png_get_valid(png, info, PNG_INFO_tRNS))
-		png_set_tRNS_to_alpha(png);
-	if(depth == 16)
-		png_set_strip_16(png);
-	if(depth < 8)
-		png_set_packing(png);
-	if(color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
-		png_set_gray_to_rgb(png);
-	if(interlace != PNG_INTERLACE_NONE)
-		png_set_interlace_handling(png);
-
-	png_set_filler(png, 0xff, PNG_FILLER_AFTER);
-	png_read_update_info(png, info);
-	png_get_IHDR(png, info, &png_width, &png_height, &depth, &color_type, &interlace, NULL, NULL);
-
-	if(depth != 8 || !(color_type == PNG_COLOR_TYPE_RGB || color_type == PNG_COLOR_TYPE_RGB_ALPHA))
-	{
-		png_destroy_read_struct(&png, &info, NULL);
-		xfs_close(file);
-		return NULL;
-	}
-
-	switch(color_type)
-	{
-	case PNG_COLOR_TYPE_RGB_ALPHA:
-		png_set_read_user_transform_fn(png, premultiply_data);
-		break;
-	case PNG_COLOR_TYPE_RGB:
-		png_set_read_user_transform_fn(png, convert_bytes_to_data);
-		break;
-	default:
-		break;
-	}
-
-	s = surface_alloc(png_width, png_height);
-	data = surface_get_pixels(s);
-
-	row_pointers = (png_byte **)xos_mem_malloc(png_height * sizeof(char *));
-	stride = png_width * 4;
-
-	for(i = 0; i < png_height; i++)
-		row_pointers[i] = &data[i * stride];
-
-	png_read_image(png, row_pointers);
-	png_read_end(png, info);
-	xos_mem_free(row_pointers);
-	png_destroy_read_struct(&png, &info, NULL);
-	xfs_close(file);
-
-	return s;
-}
-
-struct png_source_t {
-	unsigned char * data;
-	int size;
-	int offset;
-};
-
-static void png_source_read_data(png_structp png, png_bytep data, png_size_t length)
-{
-	struct png_source_t * src = (struct png_source_t *)png_get_io_ptr(png);
-
-	if(src->offset + length <= src->size)
-	{
-		xos_memcpy(data, src->data + src->offset, length);
-		src->offset += length;
-	}
-	else
-		png_error(png, "read error");
-}
-
-static struct surface_t * surface_alloc_from_buf_png(const void * buf, int len)
-{
-	struct surface_t * s;
-	png_struct * png;
-	png_info * info;
-	png_byte * data = NULL;
-	png_byte ** row_pointers = NULL;
-	png_uint_32 png_width, png_height;
-	int depth, color_type, interlace, stride;
-	unsigned int i;
-
-	png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-	if(!png)
-		return NULL;
-
-	png_set_error_fn(png, NULL, png_silent_error, png_silent_warning);
-
-	info = png_create_info_struct(png);
-	if(!info)
-	{
-		png_destroy_read_struct(&png, NULL, NULL);
-		return NULL;
-	}
-
-	struct png_source_t src;
-	src.data = (unsigned char *)buf;
-	src.size = len;
-	src.offset = 0;
-	png_set_read_fn(png, &src, png_source_read_data);
-
-#ifdef PNG_SETJMP_SUPPORTED
-	if(setjmp(png_jmpbuf(png)))
-	{
-		png_destroy_read_struct(&png, &info, NULL);
-		return NULL;
-	}
-#endif
-
-	png_read_info(png, info);
-	png_get_IHDR(png, info, &png_width, &png_height, &depth, &color_type, &interlace, NULL, NULL);
-
-	if(color_type == PNG_COLOR_TYPE_PALETTE)
-		png_set_palette_to_rgb(png);
-	if(color_type == PNG_COLOR_TYPE_GRAY)
-	{
-#if PNG_LIBPNG_VER >= 10209
-		png_set_expand_gray_1_2_4_to_8(png);
-#else
-		png_set_gray_1_2_4_to_8(png);
-#endif
-	}
-	if(png_get_valid(png, info, PNG_INFO_tRNS))
-		png_set_tRNS_to_alpha(png);
-	if(depth == 16)
-		png_set_strip_16(png);
-	if(depth < 8)
-		png_set_packing(png);
-	if(color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
-		png_set_gray_to_rgb(png);
-	if(interlace != PNG_INTERLACE_NONE)
-		png_set_interlace_handling(png);
-
-	png_set_filler(png, 0xff, PNG_FILLER_AFTER);
-	png_read_update_info(png, info);
-	png_get_IHDR(png, info, &png_width, &png_height, &depth, &color_type, &interlace, NULL, NULL);
-
-	if(depth != 8 || !(color_type == PNG_COLOR_TYPE_RGB || color_type == PNG_COLOR_TYPE_RGB_ALPHA))
-	{
-		png_destroy_read_struct(&png, &info, NULL);
-		return NULL;
-	}
-
-	switch(color_type)
-	{
-	case PNG_COLOR_TYPE_RGB_ALPHA:
-		png_set_read_user_transform_fn(png, premultiply_data);
-		break;
-	case PNG_COLOR_TYPE_RGB:
-		png_set_read_user_transform_fn(png, convert_bytes_to_data);
-		break;
-	default:
-		break;
-	}
-
-	s = surface_alloc(png_width, png_height);
-	data = surface_get_pixels(s);
-
-	row_pointers = (png_byte **)xos_mem_malloc(png_height * sizeof(char *));
-	stride = png_width * 4;
-
-	for(i = 0; i < png_height; i++)
-		row_pointers[i] = &data[i * stride];
-
-	png_read_image(png, row_pointers);
-	png_read_end(png, info);
-	xos_mem_free(row_pointers);
-	png_destroy_read_struct(&png, &info, NULL);
-
 	return s;
 }
 

@@ -48,6 +48,7 @@ extern "C" {
 #include <libx/median.h>
 #include <libx/mm.h>
 #include <libx/path.h>
+#include <libx/pngd.h>
 #include <libx/ps.h>
 #include <libx/qrcgen.h>
 #include <libx/queue.h>

@@ -35,6 +35,7 @@ obj-y += mean.o
 obj-y += median.o
 obj-y += mm.o
 obj-y += path.o
+obj-y += pngd.o
 obj-y += ps.o
 obj-y += qrcgen.o
 obj-y += queue.o

@@ -82,6 +82,7 @@ const sidebars = {
     'libx/mean-filter',
     'libx/median-filter',
     'libx/path',
+    'libx/pngd',
     'libx/pubsub-system',
     'libx/qrcgen',
     'libx/queue',
