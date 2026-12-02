@@ -10,7 +10,7 @@ struct mean_filter_t {
 	int length;
 	int index;
 	int count;
-	int sum;
+	long long sum;
 };
 
 struct mean_filter_t * mean_alloc(int length);
