@@ -126,7 +126,7 @@ int median_update(struct median_filter_t * filter, int value)
 				}
 			}
 		}
-		result = filter->buffer[filter->index[cnt / 2]];
+		result = filter->buffer[filter->index[(cnt < filter->length) ? (cnt + 1) / 2 : cnt / 2]];
 	}
 	else
 	{
