@@ -74,6 +74,10 @@ int median_update(struct median_filter_t * filter, int value)
 	int cidx;
 	int oidx;
 	int oval;
+	int n;
+	int mid;
+	int mid_lo;
+	int mid_hi;
 	int result;
 
 	if(cnt > 0)
@@ -126,7 +130,16 @@ int median_update(struct median_filter_t * filter, int value)
 				}
 			}
 		}
-		result = filter->buffer[filter->index[(cnt < filter->length) ? (cnt + 1) / 2 : cnt / 2]];
+		n = (cnt < filter->length) ? (cnt + 1) : filter->length;
+		mid = n >> 1;
+		if(n & 1)
+			result = filter->buffer[filter->index[mid]];
+		else
+		{
+			mid_lo = filter->buffer[filter->index[mid - 1]];
+			mid_hi = filter->buffer[filter->index[mid]];
+			result = (mid_lo >> 1) + (mid_hi >> 1) + (mid_lo & mid_hi & 1);
+		}
 	}
 	else
 	{
