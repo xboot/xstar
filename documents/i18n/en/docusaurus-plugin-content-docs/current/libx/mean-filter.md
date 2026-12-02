@@ -19,9 +19,11 @@ struct mean_filter_t {
     int length;      /* Window length */
     int index;       /* Current write position */
     int count;       /* Current number of valid samples */
-    int sum;         /* Cumulative sum within the window */
+    long long sum;   /* Cumulative sum within the window */
 };
 ```
+
+`sum` uses `long long` to avoid overflow when accumulating multiple `int` samples.
 
 ## API
 

@@ -19,9 +19,11 @@ struct mean_filter_t {
     int length;      /* 窗口长度 */
     int index;       /* 当前写入位置 */
     int count;       /* 当前有效样本数 */
-    int sum;         /* 窗口内累加和 */
+    long long sum;   /* 窗口内累加和 */
 };
 ```
+
+`sum` 使用 `long long`，避免多个 `int` 样本累加时溢出。
 
 ## API
 
