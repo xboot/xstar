@@ -691,7 +691,7 @@ int pngd_decode(const void * buf, int len, void * pixels, int stride)
 		{
 			const uint8_t * row = raw + offset + (size_t)py * (rowbytes + 1) + 1;
 			uint32_t y = oy + py * sy;
-			uint8_t * output = (uint8_t *)pixels + (size_t)y * stride;
+			uint32_t * output = (uint32_t *)((uint8_t *)pixels + (size_t)y * stride);
 
 			for(uint32_t px = 0; px < pass_width; px++)
 			{
@@ -743,10 +743,19 @@ int pngd_decode(const void * buf, int len, void * pixels, int stride)
 					blue = png_sample_to_byte(png_read_sample(row, sample + 2, bit_depth), bit_depth);
 					opacity = png_sample_to_byte(png_read_sample(row, sample + 3, bit_depth), bit_depth);
 				}
-				output[x * 4] = red;
-				output[x * 4 + 1] = green;
-				output[x * 4 + 2] = blue;
-				output[x * 4 + 3] = opacity;
+				if(opacity == 0)
+				{
+					red = 0;
+					green = 0;
+					blue = 0;
+				}
+				else if(opacity != 0xff)
+				{
+					red = XDIV255(red * opacity);
+					green = XDIV255(green * opacity);
+					blue = XDIV255(blue * opacity);
+				}
+				output[x] = ((uint32_t)opacity << 24) | ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
 			}
 		}
 		offset += (rowbytes + 1) * pass_height;

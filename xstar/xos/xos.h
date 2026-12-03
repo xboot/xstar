@@ -35,6 +35,7 @@ extern "C" {
 #include <libx/hmap.h>
 #include <libx/initcall.h>
 #include <libx/interleaver.h>
+#include <libx/jpegd.h>
 #include <libx/json.h>
 #include <libx/kalman.h>
 #include <libx/keyfilter.h>

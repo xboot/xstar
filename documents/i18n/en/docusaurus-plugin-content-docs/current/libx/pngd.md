@@ -2,7 +2,7 @@
 
 `pngd` is a lightweight PNG decoder for in-memory buffers. PNG parsing, zlib stream handling, and DEFLATE decompression are implemented inside `libx`, with no dependency on libpng or an external zlib. It is intended for builds that need to minimize external library dependencies.
 
-Decoded output is always RGBA8888 with straight, unpremultiplied alpha. Each pixel is written as four consecutive red, green, blue, and alpha bytes. The header is `<libx/pngd.h>` and is also included indirectly by `<xos/xos.h>`.
+Decoded pixels use the XSTAR Surface format directly: each pixel is native-endian premultiplied `0xAARRGGBB`. On little-endian systems, the four bytes in memory are `B, G, R, A`. The header is `<libx/pngd.h>` and is also included indirectly by `<xos/xos.h>`.
 
 ## Format Support
 
@@ -48,17 +48,18 @@ Decodes the complete PNG in `buf` into caller-provided `pixels`:
 
 - `len` is the PNG buffer size in bytes; it must be positive and representable by `int`;
 - `pixels` must have room for at least `stride * height` bytes;
-- `stride` is the byte distance between the starts of adjacent output rows and must be at least `width * 4`;
-- each pixel is always stored in `R, G, B, A` byte order with unpremultiplied alpha;
+- `pixels` and the start of each row should be 4-byte aligned;
+- `stride` is the byte distance between adjacent output rows, must be at least `width * 4`, and should normally be a multiple of four;
+- each pixel is written directly as native-endian premultiplied `0xAARRGGBB`;
 - row padding introduced by `stride` is left untouched.
 
-Low-bit-depth grayscale samples are scaled to `0` through `255`. Only the high 8 bits of a 16-bit sample are retained, so output is always 8 bits per channel. Input and output buffers should not overlap.
+Low-bit-depth grayscale samples are scaled to `0` through `255`. Only the high 8 bits of a 16-bit sample are retained, so output is always 8 bits per channel. RGB is multiplied by alpha; fully transparent pixels are cleared to zero, while fully opaque pixels retain their original color. Input and output buffers should not overlap.
 
 The output buffer may have been partially modified when decoding fails and must be discarded. The API reports only success or failure and does not provide detailed error codes.
 
 ## Example
 
-The following function decodes an in-memory PNG into a tightly packed RGBA8888 buffer:
+The following function decodes an in-memory PNG into a tightly packed premultiplied-ARGB buffer:
 
 ```c
 static void * decode_png(const void * buf, int len, int * width, int * height)
@@ -97,11 +98,11 @@ When a graphics Surface is required, use `surface_alloc_from_buf` in most cases:
 struct surface_t * s = surface_alloc_from_buf(buf, len);
 ```
 
-This function detects PNG input automatically and converts the RGBA8888 result from `pngd` into the native-endian premultiplied ARGB representation used by a Surface. Pixels returned directly by `pngd_decode` remain unpremultiplied RGBA and cannot be used as Surface pixels without conversion.
+This function detects PNG input automatically. Because `pngd_decode` already produces the native-endian premultiplied ARGB representation used by a Surface, no channel swap, alpha premultiplication, or additional pixel conversion is needed after decoding.
 
 ## Decoding Process and Memory Use
 
-The decoder first parses and validates chunks, concatenates all `IDAT` data, performs zlib/DEFLATE decompression, reverses row filtering, and finally converts samples to RGBA8888 in normal row order or Adam7 pass order.
+The decoder first parses and validates chunks, concatenates all `IDAT` data, performs zlib/DEFLATE decompression, reverses row filtering, and finally converts samples to native-endian premultiplied ARGB in normal row order or Adam7 pass order.
 
 In addition to the caller-provided output buffer, decoding allocates two temporary buffers: one for concatenated compressed data and one for the complete decompressed, filtered scanline stream. Peak additional memory is therefore approximately the total `IDAT` size plus the decompressed scanline size. Both temporary buffers are released on success and failure.
 
@@ -111,7 +112,7 @@ The decoder rejects zero dimensions, illegal color-type and bit-depth combinatio
 
 - PNG decoding only; encoding is not provided;
 - complete memory buffers only; file-handle and incremental streaming APIs are not provided;
-- fixed RGBA8888 output; 16-bit precision and alternative pixel formats cannot be retained;
+- fixed native-endian premultiplied-ARGB output; 16-bit precision and alternative pixel formats cannot be retained;
 - no color management and no application of gamma or ICC profiles;
 - no APNG animation-frame support;
 - no detailed error information.

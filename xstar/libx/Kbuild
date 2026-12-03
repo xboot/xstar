@@ -25,6 +25,7 @@ obj-y += hexdump.o
 obj-y += hmap.o
 obj-y += initcall.o
 obj-y += interleaver.o
+obj-y += jpegd.o
 obj-y += json.o
 obj-y += kalman.o
 obj-y += keyfilter.o

@@ -74,6 +74,7 @@ const sidebars = {
     'libx/initcall',
     'libx/integer-square-root',
     'libx/interleaver',
+    'libx/jpegd',
     'libx/json',
     'libx/kalman',
     'libx/key-filter',

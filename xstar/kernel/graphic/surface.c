@@ -22,8 +22,6 @@
  * SOFTWARE.
  */
 
-#include <jpeglib.h>
-#include <jerror.h>
 #include <xos/xos.h>
 #include <kernel/graphic/surface.h>
 
@@ -248,33 +246,7 @@ static struct surface_t * surface_alloc_from_buf_png(const void * buf, int len)
 		if(s)
 		{
 			if(pngd_decode(buf, len, s->pixels, s->stride))
-			{
-				uint32_t * p = (uint32_t *)s->pixels;
-				int n = s->pixlen >> 2;
-				for(int i = 0; i < n; i++, p++)
-				{
-					uint8_t * q = (uint8_t *)p;
-					uint8_t alpha = q[3];
-					if(alpha == 0)
-					{
-						*p = 0;
-					}
-					else
-					{
-						uint8_t red = q[0];
-						uint8_t green = q[1];
-						uint8_t blue = q[2];
-						if(alpha != 0xff)
-						{
-							red = XDIV255(red * alpha);
-							green = XDIV255(green * alpha);
-							blue = XDIV255(blue * alpha);
-						}
-						*p = ((uint32_t)alpha << 24) | ((uint32_t)red << 16) | ((uint32_t)green << 8) | blue;
-					}
-				}
 				return s;
-			}
 			surface_free(s);
 		}
 	}
@@ -289,11 +261,9 @@ static struct surface_t * surface_alloc_from_xfs_png(struct xfs_context_t * ctx,
 	if(file)
 	{
 		int64_t len = xfs_length(file);
-
-		if(len > 0 && len <= 0x7fffffff)
+		if(len > 0)
 		{
 			void * buf = xos_mem_malloc(len);
-
 			if(buf)
 			{
 				if(xfs_read(file, buf, len) == len)
@@ -306,196 +276,43 @@ static struct surface_t * surface_alloc_from_xfs_png(struct xfs_context_t * ctx,
 	return s;
 }
 
-struct x_error_mgr
+static struct surface_t * surface_alloc_from_buf_jpg(const void * buf, int len)
 {
-	struct jpeg_error_mgr pub;
-	jmp_buf setjmp_buffer;
-};
+	int width, height;
 
-struct x_source_mgr
-{
-	struct jpeg_source_mgr pub;
-	struct xfs_file_t * file;
-	JOCTET * buffer;
-	int start_of_file;
-};
-
-static void x_output_message(j_common_ptr dinfo)
-{
-}
-
-static void x_error_exit(j_common_ptr dinfo)
-{
-	struct x_error_mgr * err = (struct x_error_mgr *)dinfo->err;
-	longjmp(err->setjmp_buffer, 1);
-}
-
-static void x_emit_message(j_common_ptr dinfo, int msg_level)
-{
-	struct jpeg_error_mgr * err = dinfo->err;
-	if(msg_level < 0)
-		err->num_warnings++;
-}
-
-static void init_source(j_decompress_ptr dinfo)
-{
-	struct x_source_mgr * src = (struct x_source_mgr *)dinfo->src;
-	src->start_of_file = 1;
-}
-
-static boolean fill_input_buffer(j_decompress_ptr dinfo)
-{
-	struct x_source_mgr * src = (struct x_source_mgr *)dinfo->src;
-	size_t nbytes;
-
-	nbytes = xfs_read(src->file, src->buffer, 4096);
-	if(nbytes <= 0)
+	if(jpegd_info(buf, len, &width, &height))
 	{
-		if(src->start_of_file)
-			ERREXIT(dinfo, JERR_INPUT_EMPTY);
-		WARNMS(dinfo, JWRN_JPEG_EOF);
-		src->buffer[0] = (JOCTET)0xFF;
-		src->buffer[1] = (JOCTET)JPEG_EOI;
-		nbytes = 2;
-	}
-	src->pub.next_input_byte = src->buffer;
-	src->pub.bytes_in_buffer = nbytes;
-	src->start_of_file = 0;
-	return 1;
-}
-
-static void skip_input_data(j_decompress_ptr dinfo, long num_bytes)
-{
-	struct jpeg_source_mgr * src = dinfo->src;
-
-	if(num_bytes > 0)
-	{
-		while(num_bytes > (long)src->bytes_in_buffer)
+		struct surface_t * s = surface_alloc(width, height);
+		if(s)
 		{
-			num_bytes -= (long)src->bytes_in_buffer;
-			(void)(*src->fill_input_buffer)(dinfo);
+			if(jpegd_decode(buf, len, s->pixels, s->stride))
+				return s;
+			surface_free(s);
 		}
-		src->next_input_byte += (size_t)num_bytes;
-		src->bytes_in_buffer -= (size_t)num_bytes;
 	}
-}
-
-static void term_source(j_decompress_ptr dinfo)
-{
-}
-
-static void jpeg_xfs_src(j_decompress_ptr dinfo, struct xfs_file_t * file)
-{
-	struct x_source_mgr * src;
-
-	if(dinfo->src == NULL)
-	{
-		dinfo->src = (struct jpeg_source_mgr *)(*dinfo->mem->alloc_small)((j_common_ptr)dinfo, JPOOL_PERMANENT, sizeof(struct x_source_mgr));
-		src = (struct x_source_mgr *)dinfo->src;
-		src->buffer = (JOCTET *)(*dinfo->mem->alloc_small)((j_common_ptr)dinfo, JPOOL_PERMANENT, 4096 * sizeof(JOCTET));
-	}
-
-	src = (struct x_source_mgr *)dinfo->src;
-	src->pub.init_source = init_source;
-	src->pub.fill_input_buffer = fill_input_buffer;
-	src->pub.skip_input_data = skip_input_data;
-	src->pub.resync_to_restart = jpeg_resync_to_restart;
-	src->pub.term_source = term_source;
-	src->file = file;
-	src->pub.bytes_in_buffer = 0;
-	src->pub.next_input_byte = NULL;
+	return NULL;
 }
 
 static struct surface_t * surface_alloc_from_xfs_jpg(struct xfs_context_t * ctx, const char * filename)
 {
-	struct jpeg_decompress_struct dinfo;
-	struct x_error_mgr jerr;
-	struct surface_t * s;
-	struct xfs_file_t * file;
-	JSAMPARRAY tmp;
-	unsigned char * p;
-	int scanline, offset, i;
+	struct surface_t * s = NULL;
+	struct xfs_file_t * file = xfs_open_read(ctx, filename);
 
-	if(!(file = xfs_open_read(ctx, filename)))
-		return NULL;
-	dinfo.err = jpeg_std_error(&jerr.pub);
-	jerr.pub.output_message = x_output_message;
-	jerr.pub.error_exit = x_error_exit;
-	jerr.pub.emit_message = x_emit_message;
-	if(setjmp(jerr.setjmp_buffer))
+	if(file)
 	{
-		jpeg_destroy_decompress(&dinfo);
+		int64_t len = xfs_length(file);
+		if(len > 0)
+		{
+			void * buf = xos_mem_malloc(len);
+			if(buf)
+			{
+				if(xfs_read(file, buf, len) == len)
+					s = surface_alloc_from_buf_jpg(buf, len);
+				xos_mem_free(buf);
+			}
+		}
 		xfs_close(file);
-		return 0;
 	}
-	jpeg_create_decompress(&dinfo);
-	jpeg_xfs_src(&dinfo, file);
-	jpeg_read_header(&dinfo, 1);
-	jpeg_start_decompress(&dinfo);
-	tmp = (*dinfo.mem->alloc_sarray)((j_common_ptr)&dinfo, JPOOL_IMAGE, dinfo.output_width * dinfo.output_components, 1);
-	s = surface_alloc(dinfo.image_width, dinfo.image_height);
-	p = surface_get_pixels(s);
-	while(dinfo.output_scanline < dinfo.output_height)
-	{
-		scanline = dinfo.output_scanline * surface_get_stride(s);
-		jpeg_read_scanlines(&dinfo, tmp, 1);
-		for(i = 0; i < dinfo.output_width; i++)
-		{
-			offset = scanline + (i * 4);
-			p[offset + 3] = 0xff;
-			p[offset + 2] = tmp[0][(i * 3) + 0];
-			p[offset + 1] = tmp[0][(i * 3) + 1];
-			p[offset + 0] = tmp[0][(i * 3) + 2];
-		}
-	}
-	jpeg_finish_decompress(&dinfo);
-	jpeg_destroy_decompress(&dinfo);
-	xfs_close(file);
-
-	return s;
-}
-
-static struct surface_t * surface_alloc_from_buf_jpg(const void * buf, int len)
-{
-	struct jpeg_decompress_struct dinfo;
-	struct x_error_mgr jerr;
-	struct surface_t * s;
-	JSAMPARRAY tmp;
-	unsigned char * p;
-	int scanline, offset, i;
-
-	dinfo.err = jpeg_std_error(&jerr.pub);
-	jerr.pub.output_message = x_output_message;
-	jerr.pub.error_exit = x_error_exit;
-	jerr.pub.emit_message = x_emit_message;
-	if(setjmp(jerr.setjmp_buffer))
-	{
-		jpeg_destroy_decompress(&dinfo);
-		return NULL;
-	}
-	jpeg_create_decompress(&dinfo);
-	jpeg_mem_src(&dinfo, buf, len);
-	jpeg_read_header(&dinfo, 1);
-	jpeg_start_decompress(&dinfo);
-	tmp = (*dinfo.mem->alloc_sarray)((j_common_ptr)&dinfo, JPOOL_IMAGE, dinfo.output_width * dinfo.output_components, 1);
-	s = surface_alloc(dinfo.image_width, dinfo.image_height);
-	p = surface_get_pixels(s);
-	while(dinfo.output_scanline < dinfo.output_height)
-	{
-		scanline = dinfo.output_scanline * surface_get_stride(s);
-		jpeg_read_scanlines(&dinfo, tmp, 1);
-		for(i = 0; i < dinfo.output_width; i++)
-		{
-			offset = scanline + (i * 4);
-			p[offset + 3] = 0xff;
-			p[offset + 2] = tmp[0][(i * 3) + 0];
-			p[offset + 1] = tmp[0][(i * 3) + 1];
-			p[offset + 0] = tmp[0][(i * 3) + 2];
-		}
-	}
-	jpeg_finish_decompress(&dinfo);
-	jpeg_destroy_decompress(&dinfo);
-
 	return s;
 }
 
