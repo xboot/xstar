@@ -28,14 +28,14 @@ struct lru_t {
 ## API
 
 ```c
-struct lru_t * lru_alloc(size_t maxbytes, unsigned int hashpower, void (*cb)(struct lru_t *, const char *, int, void *, int));
+struct lru_t * lru_alloc(size_t maxbytes, void (*cb)(struct lru_t *, const char *, int, void *, int));
 void lru_free(struct lru_t * l);
 int lru_get(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_set(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_remove(struct lru_t * l, const char * key, int nkey);
 ```
 
-- `lru_alloc` — Allocate LRU cache. If `maxbytes` is 0, defaults to 64KB. If `hashpower` is 0, it is automatically derived from `maxbytes` (~64 bytes per bucket, min 6 max 20). `cb` is the eviction callback (can be NULL). Returns NULL on failure
+- `lru_alloc` — Allocate LRU cache. If `maxbytes` is 0, defaults to 64KB. The hash table size is automatically derived from `maxbytes` (~64 bytes per bucket, min 6 max 20). `cb` is the eviction callback (can be NULL). Returns NULL on failure
 - `lru_free` — Free the cache and all items
 - `lru_get` — Look up key of `nkey` bytes, copy up to `nbuf` bytes of value into `buf`. Promotes item to head on hit. Returns number of bytes copied, or 0 if not found
 - `lru_set` — Store key-value pair. Evicts from tail if capacity exceeded. Returns `nbuf` on success, 0 on failure
@@ -48,7 +48,7 @@ static void on_evict(struct lru_t * l, const char * key, int nkey, void * buf, i
 {
 }
 
-struct lru_t * cache = lru_alloc(4096, 0, on_evict);
+struct lru_t * cache = lru_alloc(4096, on_evict);
 if(!cache)
     return;
 

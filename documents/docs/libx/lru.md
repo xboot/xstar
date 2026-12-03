@@ -5,14 +5,14 @@
 ## API
 
 ```c
-struct lru_t * lru_alloc(size_t maxbytes, unsigned int hashpower, void (*cb)(struct lru_t *, const char *, int, void *, int));
+struct lru_t * lru_alloc(size_t maxbytes, void (*cb)(struct lru_t *, const char *, int, void *, int));
 void lru_free(struct lru_t * l);
 int lru_get(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_set(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_remove(struct lru_t * l, const char * key, int nkey);
 ```
 
-- `lru_alloc` — 创建缓存。maxbytes为0时默认64KB；hashpower为0时根据maxbytes自动推算（每桶约64字节，最小6最大20）；cb为淘汰回调（可NULL）
+- `lru_alloc` — 创建缓存。maxbytes为0时默认64KB；哈希表大小根据maxbytes自动推算（每桶约64字节，最小6最大20）；cb为淘汰回调（可NULL）
 - `lru_free` — 销毁缓存及所有条目
 - `lru_get` — 按key获取值，命中时自动提升到链表头部。返回拷贝字节数，未命中返回0
 - `lru_set` — 设置key-value，超容量时从链表尾部淘汰。返回写入字节数，失败返回0
@@ -21,7 +21,7 @@ int lru_remove(struct lru_t * l, const char * key, int nkey);
 ## 使用示例
 
 ```c
-struct lru_t * cache = lru_alloc(4096, 0, NULL);
+struct lru_t * cache = lru_alloc(4096, NULL);
 
 char * key = "hello";
 char * val = "world";

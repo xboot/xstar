@@ -2397,7 +2397,7 @@ static void font_pure_init(void)
 {
 	struct font_ctx_t * ctx = &__font_ctx;
 
-	ctx->cache = lru_alloc(512 * (sizeof(struct lru_item_t) + sizeof(struct glyph_cache_key_t) + 1 + sizeof(struct glyph_cache_t *)), 0, font_glyph_cache_callback);
+	ctx->cache = lru_alloc(512 * (sizeof(struct lru_item_t) + sizeof(struct glyph_cache_key_t) + 1 + sizeof(struct glyph_cache_t *)), font_glyph_cache_callback);
 	truetype_init(&ctx->builtin.info, (unsigned char *)font_builtin, 0);
 	ctx->builtin.priv = NULL;
 

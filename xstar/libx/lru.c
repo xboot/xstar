@@ -152,7 +152,7 @@ static inline void * lru_alloc_item(struct lru_t * l, int sz, struct lru_item_t 
 	return m;
 }
 
-struct lru_t * lru_alloc(size_t maxbytes, unsigned int hashpower, void (*cb)(struct lru_t *, const char *, int, void *, int))
+struct lru_t * lru_alloc(size_t maxbytes, void (*cb)(struct lru_t *, const char *, int, void *, int))
 {
 	struct lru_t * l;
 
@@ -161,17 +161,11 @@ struct lru_t * lru_alloc(size_t maxbytes, unsigned int hashpower, void (*cb)(str
 		return NULL;
 
 	l->max_bytes = (maxbytes == 0) ? 64 * 1024 : maxbytes;
-	if(hashpower == 0)
-	{
-		hashpower = 6;
-		while((1UL << hashpower) < (l->max_bytes >> 6))
-			hashpower++;
-		if(hashpower > 20)
-			hashpower = 20;
-	}
-	l->hashpower = hashpower;
+	l->hashpower = 6;
+	while((l->hashpower < 20) && (((size_t)1 << l->hashpower) < (l->max_bytes / 64)))
+		l->hashpower++;
 	l->curr_bytes = 0;
-	l->table = xos_mem_calloc((1 << l->hashpower), sizeof(void *));
+	l->table = xos_mem_calloc((size_t)1 << l->hashpower, sizeof(void *));
 	if(!l->table)
 	{
 		xos_mem_free(l);

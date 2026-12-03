@@ -26,7 +26,7 @@ struct lru_t {
 	void (*callback)(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 };
 
-struct lru_t * lru_alloc(size_t maxbytes, unsigned int hashpower, void (*cb)(struct lru_t *, const char *, int, void *, int));
+struct lru_t * lru_alloc(size_t maxbytes, void (*cb)(struct lru_t *, const char *, int, void *, int));
 void lru_free(struct lru_t * l);
 int lru_get(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_set(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);

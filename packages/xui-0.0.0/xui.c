@@ -1770,7 +1770,7 @@ struct surface_t * xui_load_surface(struct xui_context_t * ctx, const char * pat
 	struct surface_t * s = NULL;
 
 	if(!ctx->surface)
-		ctx->surface = lru_alloc(0, 0, lru_callback);
+		ctx->surface = lru_alloc(0, lru_callback);
 	if(lru_get(ctx->surface, path, xos_strlen(path), &s, sizeof(struct surface_t *)) != sizeof(struct surface_t *))
 	{
 		s = surface_alloc_from_xfs(ctx->xfs, path);
