@@ -62,38 +62,55 @@ struct fb_st7735p3_pdata_t {
 	int brightness;
 };
 
-static void st7735p3_write_command(struct fb_st7735p3_pdata_t * pdat, uint8_t cmd)
+static inline void st7735p3_select(struct fb_st7735p3_pdata_t * pdat)
 {
 	spi_device_select(pdat->dev);
+}
+
+static inline void st7735p3_deselect(struct fb_st7735p3_pdata_t * pdat)
+{
+	spi_device_deselect(pdat->dev);
+}
+
+static inline void st7735p3_write_command(struct fb_st7735p3_pdata_t * pdat, uint8_t cmd)
+{
 	gpio_set_value(pdat->cd, 0);
 	spi_device_write_then_read(pdat->dev, &cmd, 1, 0, 0);
 	gpio_set_value(pdat->cd, 1);
-	spi_device_deselect(pdat->dev);
 }
 
-static void st7735p3_write_data(struct fb_st7735p3_pdata_t * pdat, uint8_t dat)
+static inline void st7735p3_write_data(struct fb_st7735p3_pdata_t * pdat, uint8_t dat)
 {
-	spi_device_select(pdat->dev);
 	spi_device_write_then_read(pdat->dev, &dat, 1, 0, 0);
-	spi_device_deselect(pdat->dev);
 }
 
-static void st7735p3_set_window(struct fb_st7735p3_pdata_t * pdat, int x, int y, int w, int h)
+static inline void st7735p3_set_window(struct fb_st7735p3_pdata_t * pdat, int x, int y, int w, int h)
 {
+	uint8_t xbuf[4], ybuf[4];
+
+	xbuf[0] = (x >> 8) & 0xff;
+	xbuf[1] = (x >> 0) & 0xff;
+	xbuf[2] = ((x + w - 1) >> 8) & 0xff;
+	xbuf[3] = ((x + w - 1) >> 0) & 0xff;
+	ybuf[0] = (y >> 8) & 0xff;
+	ybuf[1] = (y >> 0) & 0xff;
+	ybuf[2] = ((y + h - 1) >> 8) & 0xff;
+	ybuf[3] = ((y + h - 1) >> 0) & 0xff;
 	st7735p3_write_command(pdat, 0x2a);
-	st7735p3_write_data(pdat, (x >> 8) & 0xff);
-	st7735p3_write_data(pdat, (x >> 0) & 0xff);
-	st7735p3_write_data(pdat, ((x + w - 1) >> 8) & 0xff);
-	st7735p3_write_data(pdat, ((x + w - 1) >> 0) & 0xff);
+	spi_device_write_then_read(pdat->dev, xbuf, 4, NULL, 0);
 	st7735p3_write_command(pdat, 0x2b);
-	st7735p3_write_data(pdat, (y >> 8) & 0xff);
-	st7735p3_write_data(pdat, (y >> 0) & 0xff);
-	st7735p3_write_data(pdat, ((y + h - 1) >> 8) & 0xff);
-	st7735p3_write_data(pdat, ((y + h - 1) >> 0) & 0xff);
+	spi_device_write_then_read(pdat->dev, ybuf, 4, NULL, 0);
+}
+
+static inline void st7735p3_write_pixels(struct fb_st7735p3_pdata_t * pdat, void * buf, int len)
+{
+	st7735p3_write_command(pdat, 0x2c);
+	spi_device_write_then_read(pdat->dev, buf, len, 0, 0);
 }
 
 static void st7735p3_init(struct fb_st7735p3_pdata_t * pdat)
 {
+	st7735p3_select(pdat);
 	st7735p3_write_command(pdat, 0x11);
 	st7735p3_write_command(pdat, 0xb1);
 	st7735p3_write_data(pdat, 0x05);
@@ -172,6 +189,7 @@ static void st7735p3_init(struct fb_st7735p3_pdata_t * pdat)
 	st7735p3_write_data(pdat, 0xc8);
 	st7735p3_write_command(pdat, 0x21);
 	st7735p3_write_command(pdat, 0x29);
+	st7735p3_deselect(pdat);
 }
 
 static void fb_setbl(struct framebuffer_t * fb, int brightness)
@@ -202,6 +220,7 @@ static int fb_present(struct framebuffer_t * fb, struct surface_t * s, struct di
 
 	if(l && (l->nitems > 0))
 	{
+		st7735p3_select(pdat);
 		for(int i = 0; i < l->nitems; i++)
 		{
 			struct region_t * r = &l->items[i];
@@ -217,11 +236,9 @@ static int fb_present(struct framebuffer_t * fb, struct surface_t * s, struct di
 				}
 			}
 			st7735p3_set_window(pdat, r->x, r->y, r->w, r->h);
-			st7735p3_write_command(pdat, 0x2c);
-			spi_device_select(pdat->dev);
-			spi_device_write_then_read(pdat->dev, pdat->txbuf, r->w * r->h * 2, 0, 0);
-			spi_device_deselect(pdat->dev);
+			st7735p3_write_pixels(pdat, pdat->txbuf, r->w * r->h * 2);
 		}
+		st7735p3_deselect(pdat);
 	}
 	return 0;
 }

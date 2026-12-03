@@ -62,38 +62,55 @@ struct fb_nv3041a_pdata_t {
 	int brightness;
 };
 
-static void nv3041a_write_command(struct fb_nv3041a_pdata_t * pdat, uint8_t cmd)
+static inline void nv3041a_select(struct fb_nv3041a_pdata_t * pdat)
 {
 	spi_device_select(pdat->dev);
+}
+
+static inline void nv3041a_deselect(struct fb_nv3041a_pdata_t * pdat)
+{
+	spi_device_deselect(pdat->dev);
+}
+
+static inline void nv3041a_write_command(struct fb_nv3041a_pdata_t * pdat, uint8_t cmd)
+{
 	gpio_set_value(pdat->cd, 0);
 	spi_device_write_then_read(pdat->dev, &cmd, 1, 0, 0);
 	gpio_set_value(pdat->cd, 1);
-	spi_device_deselect(pdat->dev);
 }
 
-static void nv3041a_write_data(struct fb_nv3041a_pdata_t * pdat, uint8_t dat)
+static inline void nv3041a_write_data(struct fb_nv3041a_pdata_t * pdat, uint8_t dat)
 {
-	spi_device_select(pdat->dev);
 	spi_device_write_then_read(pdat->dev, &dat, 1, 0, 0);
-	spi_device_deselect(pdat->dev);
 }
 
-static void nv3041a_set_window(struct fb_nv3041a_pdata_t * pdat, int x, int y, int w, int h)
+static inline void nv3041a_set_window(struct fb_nv3041a_pdata_t * pdat, int x, int y, int w, int h)
 {
+	uint8_t xbuf[4], ybuf[4];
+
+	xbuf[0] = (x >> 8) & 0xff;
+	xbuf[1] = (x >> 0) & 0xff;
+	xbuf[2] = ((x + w - 1) >> 8) & 0xff;
+	xbuf[3] = ((x + w - 1) >> 0) & 0xff;
+	ybuf[0] = (y >> 8) & 0xff;
+	ybuf[1] = (y >> 0) & 0xff;
+	ybuf[2] = ((y + h - 1) >> 8) & 0xff;
+	ybuf[3] = ((y + h - 1) >> 0) & 0xff;
 	nv3041a_write_command(pdat, 0x2a);
-	nv3041a_write_data(pdat, (x >> 8) & 0xff);
-	nv3041a_write_data(pdat, (x >> 0) & 0xff);
-	nv3041a_write_data(pdat, ((x + w - 1) >> 8) & 0xff);
-	nv3041a_write_data(pdat, ((x + w - 1) >> 0) & 0xff);
+	spi_device_write_then_read(pdat->dev, xbuf, 4, NULL, 0);
 	nv3041a_write_command(pdat, 0x2b);
-	nv3041a_write_data(pdat, (y >> 8) & 0xff);
-	nv3041a_write_data(pdat, (y >> 0) & 0xff);
-	nv3041a_write_data(pdat, ((y + h - 1) >> 8) & 0xff);
-	nv3041a_write_data(pdat, ((y + h - 1) >> 0) & 0xff);
+	spi_device_write_then_read(pdat->dev, ybuf, 4, NULL, 0);
+}
+
+static inline void nv3041a_write_pixels(struct fb_nv3041a_pdata_t * pdat, void * buf, int len)
+{
+	nv3041a_write_command(pdat, 0x2c);
+	spi_device_write_then_read(pdat->dev, buf, len, 0, 0);
 }
 
 static void nv3041a_init(struct fb_nv3041a_pdata_t * pdat)
 {
+	nv3041a_select(pdat);
 	nv3041a_write_command(pdat, 0xff);
 	nv3041a_write_data(pdat, 0xa5);
 	nv3041a_write_command(pdat, 0xe7);
@@ -296,6 +313,7 @@ static void nv3041a_init(struct fb_nv3041a_pdata_t * pdat)
 	nv3041a_write_data(pdat, 0x00);
 	nv3041a_write_command(pdat, 0x11);
 	nv3041a_write_command(pdat, 0x29);
+	nv3041a_deselect(pdat);
 }
 
 static void fb_setbl(struct framebuffer_t * fb, int brightness)
@@ -326,6 +344,7 @@ static int fb_present(struct framebuffer_t * fb, struct surface_t * s, struct di
 
 	if(l && (l->nitems > 0))
 	{
+		nv3041a_select(pdat);
 		for(int i = 0; i < l->nitems; i++)
 		{
 			struct region_t * r = &l->items[i];
@@ -341,11 +360,9 @@ static int fb_present(struct framebuffer_t * fb, struct surface_t * s, struct di
 				}
 			}
 			nv3041a_set_window(pdat, r->x, r->y, r->w, r->h);
-			nv3041a_write_command(pdat, 0x2c);
-			spi_device_select(pdat->dev);
-			spi_device_write_then_read(pdat->dev, pdat->txbuf, r->w * r->h * 2, 0, 0);
-			spi_device_deselect(pdat->dev);
+			nv3041a_write_pixels(pdat, pdat->txbuf, r->w * r->h * 2);
 		}
+		nv3041a_deselect(pdat);
 	}
 	return 0;
 }
