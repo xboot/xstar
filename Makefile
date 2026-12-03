@@ -52,7 +52,6 @@ endif
 INCLUDES		:= -include $(TOPDIR)/.config.h
 INCLUDES		+= -I $(TOPDIR)/xstar
 INCLUDES		+= -I $(PRJDIR)
-INCLUDES		+= -I $(TOPDIR)/xstar/external/jpeg-9d
 
 ASFLAGS			:= $(INCLUDES) $(if $(CONFIG_DEBUG_SYMBOL),-g -ggdb) $(CONFIG_OPTIMIZE_LEVEL:"%"=%) -Wall -std=gnu99
 CFLAGS			:= $(INCLUDES) $(if $(CONFIG_DEBUG_SYMBOL),-g -ggdb) $(CONFIG_OPTIMIZE_LEVEL:"%"=%) -Wall -std=gnu99

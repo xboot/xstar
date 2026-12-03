@@ -28,7 +28,6 @@ CPIO			:= cpio -o -H newc --quiet
 INCLUDES		:= -include $(TOPDIR)/inc/.config.h
 INCLUDES		+= -I $(TOPDIR)/inc
 INCLUDES		+= -I $(TOPDIR)/inc/xstar
-INCLUDES		+= -I $(TOPDIR)/inc/xstar/external/jpeg-9d
 INCLUDES		+= -I $(TOPDIR)/inc/project
 
 ASFLAGS			:= $(INCLUDES) -g -ggdb -Wall -O3 -std=gnu99

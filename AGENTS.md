@@ -119,6 +119,5 @@ Use `timeout` to bound execution. This is useful for quick smoke-testing new or 
 - `packages/` - External packages (wboxtest, lvgl, libc, libm, libcjson, libxnes, plmpeg, vww, xaf, xui, etc.)
 - `projects/` - Platform-specific configurations and code
 - `tools/` - Build tools, split by host OS (`linux/kconfig`, `windows/kconfig`)
-- `xstar/external/` - External libraries (jpeg, libpng, zlib, libcg, etc.)
 - `developments/` - Development tools (ecdsa256-keygen, eclipse, font, mksunxi, mkz, shash, xaf)
 - `documents/` - Documentation (Docusaurus site)

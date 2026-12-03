@@ -130,7 +130,6 @@ config XSTAR_SHELL_PASSWORD
 endmenu
 
 source "xstar/driver/Kconfig"
-source "xstar/external/Kconfig"
 source "xstar/kernel/Kconfig"
 source "xstar/libx/Kconfig"
 source "xstar/xos/Kconfig"
