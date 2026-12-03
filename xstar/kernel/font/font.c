@@ -30,11 +30,98 @@ struct font_t {
 	void * priv;
 };
 
+struct glyph_cache_key_t {
+	struct font_t * font;
+	int glyph;
+	int size;
+};
+
+struct glyph_cache_t {
+	float scale;
+	float advance;
+	float xoff;
+	float ascent;
+	int yoff;
+	int width;
+	int height;
+	unsigned char bitmap[];
+};
+
 struct font_ctx_t {
 	struct hmap_t * map[4];
+	struct lru_t * cache;
 	struct font_t builtin;
 };
 static struct font_ctx_t __font_ctx = { 0 };
+
+static void font_glyph_cache_callback(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf)
+{
+	struct glyph_cache_t * cache = NULL;
+
+	if(nbuf == sizeof(struct glyph_cache_t *))
+	{
+		xos_memcpy(&cache, buf, nbuf);
+		if(cache)
+			xos_mem_free(cache);
+	}
+}
+
+static struct glyph_cache_t * font_glyph_cache_alloc(struct font_t * font, int glyph, int size)
+{
+	float scale = truetype_scale_for_pixel_height(&font->info, size);
+	int ascent, advance, lsb;
+	int x0, y0, x1, y1;
+
+	turetype_get_font_vmetrics(&font->info, &ascent, NULL, NULL);
+	truetype_get_glyph_hmetrics(&font->info, glyph, &advance, &lsb);
+	truetype_get_glyph_bitmap_box(&font->info, glyph, scale, scale, &x0, &y0, &x1, &y1);
+	int width = x1 - x0;
+	int height = y1 - y0;
+	if((width < 0) || (height < 0))
+		return NULL;
+	if((height > 0) && ((size_t)width > (((size_t)-1 - sizeof(struct glyph_cache_t)) / (size_t)height)))
+		return NULL;
+	size_t length = sizeof(struct glyph_cache_t) + (size_t)width * (size_t)height;
+	struct glyph_cache_t * cache = xos_mem_malloc(length);
+	if(!cache)
+		return NULL;
+
+	cache->scale = scale;
+	cache->advance = advance * scale;
+	cache->xoff = lsb * scale;
+	cache->ascent = ascent * scale;
+	cache->yoff = y0;
+	cache->width = width;
+	cache->height = height;
+	if((width > 0) && (height > 0))
+		truetype_make_glyph_bitmap(&font->info, cache->bitmap, width, height, width, scale, scale, glyph);
+	return cache;
+}
+
+static struct glyph_cache_t * font_glyph_cache_get(struct font_t * font, int glyph, int size)
+{
+	struct font_ctx_t * ctx = &__font_ctx;
+	struct glyph_cache_key_t key;
+	struct glyph_cache_t * cache;
+
+	if(!ctx->cache)
+		return NULL;
+	key.font = font;
+	key.glyph = glyph;
+	key.size = size;
+	if(lru_get(ctx->cache, (char *)&key, sizeof(struct glyph_cache_key_t), &cache, sizeof(struct glyph_cache_t *)) == sizeof(struct glyph_cache_t *))
+		return cache;
+
+	cache = font_glyph_cache_alloc(font, glyph, size);
+	if(!cache)
+		return NULL;
+	if(lru_set(ctx->cache, (char *)&key, sizeof(struct glyph_cache_key_t), &cache, sizeof(struct glyph_cache_t *)) != sizeof(struct glyph_cache_t *))
+	{
+		xos_mem_free(cache);
+		return NULL;
+	}
+	return cache;
+}
 
 static struct font_t * font_lookup(const char * family, enum font_style_t style, uint32_t code, int * glyph)
 {
@@ -236,20 +323,12 @@ void font_icon_render(const char * family, int size, int x, int y, uint32_t code
 		struct font_t * font = font_lookup(family, FONT_STYLE_REGULAR, code, &glyph);
 		if(font)
 		{
-			float scale = truetype_scale_for_pixel_height(&font->info, size);
-
-			int ascent, advance, lsb;
-			int x0, y0, x1, y1;
-			turetype_get_font_vmetrics(&font->info, &ascent, NULL, NULL);
-			truetype_get_glyph_hmetrics(&font->info, glyph, &advance, &lsb);
-			truetype_get_glyph_bitmap_box(&font->info, glyph, scale, scale, &x0, &y0, &x1, &y1);
-
-			int width = x1 - x0;
-			int height = y1 - y0;
-			unsigned char gray[width * height];
-			truetype_make_glyph_bitmap(&font->info, gray, width, height, width, scale, scale, glyph);
-
-			cb(data, x + lsb * scale, y + ascent * scale + y0, &gray[0], width, height);
+			struct glyph_cache_t * cache = font_glyph_cache_get(font, glyph, size);
+			if(cache)
+			{
+				if((cache->width > 0) && (cache->height > 0))
+					cb(data, x + cache->xoff, y + cache->ascent + cache->yoff, cache->bitmap, cache->width, cache->height);
+			}
 		}
 	}
 }
@@ -402,30 +481,26 @@ void font_text_render(const char * family, enum font_style_t style, int size, in
 					font = font_lookup(family, style, code, &glyph);
 					if(font)
 					{
-						float scale = truetype_scale_for_pixel_height(&font->info, size);
-
-						int advance, lsb;
-						int x0, y0, x1, y1;
-						truetype_get_glyph_hmetrics(&font->info, glyph, &advance, &lsb);
-						truetype_get_glyph_bitmap_box(&font->info, glyph, scale, scale, &x0, &y0, &x1, &y1);
-
-						int width = x1 - x0;
-						int height = y1 - y0;
-						unsigned char gray[width * height];
-						truetype_make_glyph_bitmap(&font->info, gray, width, height, width, scale, scale, glyph);
-
+						struct glyph_cache_t * cache = font_glyph_cache_get(font, glyph, size);
+						if(!cache)
+						{
+							penx += (size >> 1);
+							pglyph = 0;
+							pfont = NULL;
+							break;
+						}
 						if(pglyph && (pfont == font))
-							penx += truetype_get_glyph_kern_advance(&font->info, pglyph, glyph) * scale;
-
-						if((wrap > 0) && (((penx - x) + advance * scale) >= wrap))
+							penx += truetype_get_glyph_kern_advance(&font->info, pglyph, glyph) * cache->scale;
+						if((wrap > 0) && (((penx - x) + cache->advance) >= wrap))
 						{
 							int ascent, descent, linegap;
 							turetype_get_font_vmetrics(&font->info, &ascent, &descent, &linegap);
 							penx = x;
-							peny += (ascent - descent + linegap) * scale;
+							peny += (ascent - descent + linegap) * cache->scale;
 						}
-						cb(data, penx + lsb * scale, peny + y0, &gray[0], width, height);
-						penx += advance * scale;
+						if((cache->width > 0) && (cache->height > 0))
+							cb(data, penx + cache->xoff, peny + cache->yoff, cache->bitmap, cache->width, cache->height);
+						penx += cache->advance;
 						pglyph = glyph;
 						pfont = font;
 					}
@@ -2322,6 +2397,7 @@ static void font_pure_init(void)
 {
 	struct font_ctx_t * ctx = &__font_ctx;
 
+	ctx->cache = lru_alloc(512 * (sizeof(struct lru_item_t) + sizeof(struct glyph_cache_key_t) + 1 + sizeof(struct glyph_cache_t *)), 0, font_glyph_cache_callback);
 	truetype_init(&ctx->builtin.info, (unsigned char *)font_builtin, 0);
 	ctx->builtin.priv = NULL;
 
