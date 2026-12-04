@@ -410,7 +410,8 @@ static inline void window_surface_blit_other(struct surface_t * s, struct region
 		float fx = x1;
 		float fy = y1;
 		xos_memcpy(&t, m, sizeof(struct matrix2d_t));
-		matrix2d_invert(&t);
+		if(!matrix2d_invert(&t))
+			return;
 		matrix2d_transform_point(&t, &fx, &fy);
 
 		for(int y = y1; y < y2; ++y, fx += t.c, fy += t.d)

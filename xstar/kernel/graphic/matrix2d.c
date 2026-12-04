@@ -67,6 +67,13 @@ void matrix2d_init_rotate(struct matrix2d_t * m, float r)
 	m->tx = 0;  m->ty = 0;
 }
 
+void matrix2d_init_shear(struct matrix2d_t * m, float shx, float shy)
+{
+	m->a = 1;   m->b = shy;
+	m->c = shx; m->d = 1;
+	m->tx = 0;  m->ty = 0;
+}
+
 /*
  * | [m->a]  [m->b]  [0] |   | [m1->a]  [m1->b]  [0] |   | [m2->a]  [m2->b]  [0] |
  * | [m->c]  [m->d]  [0] | = | [m1->c]  [m1->d]  [0] | x | [m2->c]  [m2->d]  [0] |
@@ -97,49 +104,37 @@ void matrix2d_multiply(struct matrix2d_t * m,
 	xos_memcpy(m, &t, sizeof(struct matrix2d_t));
 }
 
-void matrix2d_invert(struct matrix2d_t * m)
+int matrix2d_invert(struct matrix2d_t * m)
 {
-	float a, b, c, d, tx, ty;
-	float det;
-
-	if((m->c == 0.0) && (m->b == 0.0))
+	if((m->c == 0.0f) && (m->b == 0.0f))
 	{
-		m->tx = -m->tx;
-		m->ty = -m->ty;
-		if(m->a != 1.0)
-		{
-			if(m->a == 0.0)
-				return;
-			m->a = 1.0 / m->a;
-			m->tx *= m->a;
-		}
-		if(m->d != 1.0)
-		{
-			if(m->d == 0.0)
-				return;
-			m->d = 1.0 / m->d;
-			m->ty *= m->d;
-		}
+		if((m->a == 0.0f) || (m->d == 0.0f))
+			return 0;
+		m->a = 1.0f / m->a;
+		m->d = 1.0f / m->d;
+		m->tx = -m->tx * m->a;
+		m->ty = -m->ty * m->d;
+		return 1;
 	}
 	else
 	{
-		det = m->a * m->d - m->b * m->c;
-		if(det != 0.0)
+		float det = m->a * m->d - m->b * m->c;
+		if(fabsf(det) > 1e-20f)
 		{
-			a  = m->a;
-			b  = m->b;
-			c  = m->c;
-			d  = m->d;
-			tx = m->tx;
-			ty = m->ty;
-			m->a = d / det;
-			m->b = -b / det;
-			m->c = -c / det;
-			m->d = a / det;
-			m->tx = (c * ty - d * tx) / det;
-			m->ty = (b * tx - a * ty) / det;
+			float inv = 1.0f / det;
+			float a = m->a * inv;
+			float b = m->b * inv;
+			float c = m->c * inv;
+			float d = m->d * inv;
+			float tx = (m->c * m->ty - m->d * m->tx) * inv;
+			float ty = (m->b * m->tx - m->a * m->ty) * inv;
+			m->a = d; m->b = -b;
+			m->c = -c; m->d = a;
+			m->tx = tx; m->ty = ty;
+			return 1;
 		}
 	}
+	return 0;
 }
 
 void matrix2d_translate(struct matrix2d_t * m, float tx, float ty)
@@ -173,6 +168,19 @@ void matrix2d_rotate(struct matrix2d_t * m, float r)
 	m->b = cb + sd;
 	m->c = cc - sa;
 	m->d = cd - sb;
+}
+
+void matrix2d_shear(struct matrix2d_t * m, float shx, float shy)
+{
+	float a = m->a;
+	float b = m->b;
+	float c = m->c;
+	float d = m->d;
+
+	m->a = a + c * shy;
+	m->b = b + d * shy;
+	m->c = a * shx + c;
+	m->d = b * shx + d;
 }
 
 void matrix2d_transform_distance(struct matrix2d_t * m, float * dx, float * dy)
