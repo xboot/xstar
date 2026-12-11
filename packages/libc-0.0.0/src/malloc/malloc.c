@@ -1,7 +1,7 @@
 #include <xos/xos.h>
 #include <malloc.h>
 
-void * memalign(size_t align, size_t size)
+void * malloc(size_t size)
 {
-	return xos_mem_memalign(align, size);
+	return xos_mem_malloc(size);
 }
