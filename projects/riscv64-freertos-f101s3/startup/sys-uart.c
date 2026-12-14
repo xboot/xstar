@@ -71,8 +71,8 @@ void sys_uart_init(void)
 	val = read32(addr + 0x0c);
 	val |= (1 << 7);
 	write32(addr + 0x0c, val);
-	write32(addr + 0x00, 0x68 & 0xff);
-	write32(addr + 0x04, (0x68 >> 8) & 0xff);
+	write32(addr + 0x00, 0x0d & 0xff);
+	write32(addr + 0x04, (0x0d >> 8) & 0xff);
 	val = read32(addr + 0x0c);
 	val &= ~(1 << 7);
 	write32(addr + 0x0c, val);
@@ -82,20 +82,30 @@ void sys_uart_init(void)
 	write32(addr + 0x0c, val);
 }
 
-void sys_uart_putc(char c)
+ssize_t sys_stdio_read(void * buf, size_t count)
 {
 	io_addr_t addr = 0x02500c00;
-
-	while((read32(addr + 0x7c) & (0x1 << 1)) == 0);
-	write32(addr + 0x00, c);
-}
-
-ssize_t sys_uart_write(void * buf, size_t count)
-{
-	char * p = buf;
-	int i;
+	uint8_t * p = buf;
+	size_t i;
 
 	for(i = 0; i < count; i++)
-		sys_uart_putc(p[i]);
+	{
+		if((read32(addr + 0x14) & (0x1 << 0)) == 0)
+			break;
+		p[i] = (uint8_t)read32(addr + 0x00);
+	}
+	return i;
+}
+
+ssize_t sys_stdio_write(void * buf, size_t count)
+{
+	io_addr_t addr = 0x02500c00;
+	uint8_t * p = buf;
+
+	for(size_t i = 0; i < count; i++)
+	{
+		while((read32(addr + 0x14) & (0x1 << 6)) == 0);
+		write32(addr + 0x00, p[i]);
+	}
 	return count;
 }
