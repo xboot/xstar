@@ -104,6 +104,13 @@ void monochrome_set_backlight(struct monochrome_t * mono, int brightness);
 int monochrome_get_backlight(struct monochrome_t * mono);
 int monochrome_ioctl(struct monochrome_t * mono, const char * cmd, void * arg);
 
+void monochrome_hline(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int w);
+void monochrome_vline(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int h);
+void monochrome_rectangle(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned int thickness);
+void monochrome_xbitmap(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int width, unsigned int height, unsigned char * pixels);
+void monochrome_text(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int wrap, const char * family, enum font_style_t style, unsigned int size, const char * fmt, ...);
+void monochrome_icon(struct monochrome_t * mono, unsigned int x, unsigned int y, const char * family, unsigned int size, uint32_t code);
+
 #ifdef __cplusplus
 }
 #endif

@@ -196,7 +196,7 @@ static void printer_thermal_print(struct printer_t * p, unsigned char * buf, uns
 		for(int i = 0; i < len; i++)
 		{
 			line[i] = buf[i];
-			if(line[i] > 127)
+			if(line[i] >= 128)
 				dots++;
 		}
 		for(int i = len; i < pdat->dpl; i++)

@@ -22,6 +22,7 @@
  * SOFTWARE.
  */
 
+#include <kernel/font/font.h>
 #include <driver/monochrome/monochrome.h>
 
 static ssize_t monochrome_read_width(struct kobj_t * kobj, void * buf, size_t size)
@@ -155,4 +156,107 @@ int monochrome_ioctl(struct monochrome_t * mono, const char * cmd, void * arg)
 	if(mono && mono->ioctl)
 		return mono->ioctl(mono, cmd, arg);
 	return -1;
+}
+
+void monochrome_hline(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int w)
+{
+	if((x < mono->width) && (y < mono->height))
+	{
+		unsigned int x1 = (w > mono->width - x) ? mono->width : x + w;
+		for(unsigned int i = x; i < x1; i++)
+			monochrome_setpixel(mono, i, y, 1);
+	}
+}
+
+void monochrome_vline(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int h)
+{
+	if((x < mono->width) && (y < mono->height))
+	{
+		unsigned int y1 = (h > mono->height - y) ? mono->height : y + h;
+		for(unsigned int i = y; i < y1; i++)
+			monochrome_setpixel(mono, x, i, 1);
+	}
+}
+
+static void monochrome_fill(struct monochrome_t * mono, int x, int y, int w, int h)
+{
+	int x1 = (x < 0) ? 0 : x;
+	int x2 = (x + w > mono->width) ? mono->width : x + w;
+	int y1 = (y < 0) ? 0 : y;
+	int y2 = (y + h > mono->height) ? mono->height : y + h;
+	if((x1 < x2) && (y1 < y2))
+	{
+		for(; y1 < y2; y1++)
+			monochrome_hline(mono, (unsigned int)x1, (unsigned int)y1, (unsigned int)(x2 - x1));
+	}
+}
+
+void monochrome_rectangle(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned int thickness)
+{
+	if(thickness > 0)
+	{
+		int x0 = (int)x - (thickness >> 1);
+		int y0 = (int)y - (thickness >> 1);
+		int width = (int)w + thickness;
+		int height = (int)h + thickness;
+		monochrome_fill(mono, x0, y0, width, thickness);
+		monochrome_fill(mono, x0, y0 + height - thickness, width, thickness);
+		monochrome_fill(mono, x0, y0 + thickness, thickness, height - (int)thickness * 2);
+		monochrome_fill(mono, x0 + width - thickness, y0 + thickness, thickness, height - (int)thickness * 2);
+	}
+	else
+	{
+		monochrome_fill(mono, x, y, w, h);
+	}
+}
+
+void monochrome_xbitmap(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int width, unsigned int height, unsigned char * pixels)
+{
+	if((width > 0) && (height > 0) && pixels)
+	{
+		unsigned int stride = (width + 7) >> 3;
+		for(unsigned int j = 0; j < height; j++)
+		{
+			for(unsigned int i = 0; i < width; i++)
+			{
+				if((pixels[j * stride + (i >> 3)] & (1 << (i & 0x7))) && (x + i < mono->width) && (y + j < mono->height))
+					monochrome_setpixel(mono, x + i, y + j, 1);
+			}
+		}
+	}
+}
+
+static void monochrome_font_callback(void * data, int x, int y, void * bitmap, int width, int height)
+{
+	struct monochrome_t * mono = data;
+	unsigned char * pixels = bitmap;
+
+	for(int j = 0; j < height; j++)
+	{
+		for(int i = 0; i < width; i++)
+		{
+			if((pixels[j * width + i] >= 128) && (x + i >= 0) && (x + i < mono->width) && (y + j >= 0) && (y + j < mono->height))
+				monochrome_setpixel(mono, x + i, y + j, 1);
+		}
+	}
+}
+
+void monochrome_text(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int wrap, const char * family, enum font_style_t style, unsigned int size, const char * fmt, ...)
+{
+	va_list ap;
+	char * str = NULL;
+
+	va_start(ap, fmt);
+	int len = xos_vasprintf(&str, fmt, ap);
+	va_end(ap);
+	if(str && (len > 0))
+	{
+		font_text_render(family, style, size, x, y, wrap, str, monochrome_font_callback, mono);
+		xos_mem_free(str);
+	}
+}
+
+void monochrome_icon(struct monochrome_t * mono, unsigned int x, unsigned int y, const char * family, unsigned int size, uint32_t code)
+{
+	font_icon_render(family, size, x, y, code, monochrome_font_callback, mono);
 }
