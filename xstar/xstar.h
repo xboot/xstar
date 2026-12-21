@@ -99,6 +99,7 @@ extern "C" {
 #include <driver/light/light.h>
 #include <driver/limiter/limiter.h>
 #include <driver/motor/motor.h>
+#include <driver/monochrome/monochrome.h>
 #include <driver/net/net.h>
 #include <driver/net/ntpclient.h>
 #include <driver/nvmem/nvmem.h>

@@ -1,1 +1,3 @@
 obj-y += monochrome.o
+
+obj-$(CONFIG_DRV_MONOCHROME_SSD1315) += mono-ssd1315.o
