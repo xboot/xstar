@@ -29,6 +29,7 @@ subdirs-y += ledtrigger
 subdirs-y += light
 subdirs-y += limiter
 subdirs-y += motor
+subdirs-y += monochrome
 subdirs-y += net
 subdirs-y += nvmem
 subdirs-y += oximeter

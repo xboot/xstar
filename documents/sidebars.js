@@ -299,6 +299,7 @@ const sidebars = {
     'driver/light',
     'driver/limiter',
     'driver/motor',
+    'driver/monochrome',
     'driver/net',
     'driver/nvmem',
     'driver/oximeter',
