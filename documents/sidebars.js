@@ -311,6 +311,7 @@ const sidebars = {
     'driver/rng',
     'driver/rtc',
     'driver/sd',
+    'driver/segdisp',
     'driver/servo',
     'driver/spi',
     'driver/stepper',

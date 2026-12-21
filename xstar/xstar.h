@@ -112,6 +112,7 @@ extern "C" {
 #include <driver/rng/rng.h>
 #include <driver/rtc/rtc.h>
 #include <driver/sd/sdhci.h>
+#include <driver/segdisp/segdisp.h>
 #include <driver/servo/servo.h>
 #include <driver/spi/spi.h>
 #include <driver/stepper/stepper.h>

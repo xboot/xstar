@@ -41,6 +41,7 @@ subdirs-y += reset
 subdirs-y += rng
 subdirs-y += rtc
 subdirs-y += sd
+subdirs-y += segdisp
 subdirs-y += servo
 subdirs-y += spi
 subdirs-y += stepper
