@@ -75,10 +75,16 @@ static ssize_t segdisp_write_refresh(struct kobj_t * kobj, void * buf, size_t si
 	return size;
 }
 
+static ssize_t segdisp_read_brightness(struct kobj_t * kobj, void * buf, size_t size)
+{
+	struct segdisp_t * seg = (struct segdisp_t *)kobj->priv;
+	return xos_sprintf(buf, "%d", segdisp_get_backlight(seg));
+}
+
 static ssize_t segdisp_write_brightness(struct kobj_t * kobj, void * buf, size_t size)
 {
 	struct segdisp_t * seg = (struct segdisp_t *)kobj->priv;
-	segdisp_set_brightness(seg, xos_strtol(buf, NULL, 0));
+	segdisp_set_backlight(seg, xos_strtol(buf, NULL, 0));
 	return size;
 }
 
@@ -122,7 +128,7 @@ struct device_t * register_segdisp(struct segdisp_t * seg, struct driver_t * drv
 	kobj_add_regular(dev->kobj, "text", NULL, segdisp_write_text, seg);
 	kobj_add_regular(dev->kobj, "clear", NULL, segdisp_write_clear, seg);
 	kobj_add_regular(dev->kobj, "refresh", NULL, segdisp_write_refresh, seg);
-	kobj_add_regular(dev->kobj, "brightness", NULL, segdisp_write_brightness, seg);
+	kobj_add_regular(dev->kobj, "brightness", segdisp_read_brightness, segdisp_write_brightness, seg);
 
 	if(!register_device(dev))
 	{
@@ -188,10 +194,17 @@ void segdisp_refresh(struct segdisp_t * seg)
 		seg->refresh(seg);
 }
 
-void segdisp_set_brightness(struct segdisp_t * seg, int brightness)
+void segdisp_set_backlight(struct segdisp_t * seg, int brightness)
 {
-	if(seg && seg->brightness)
-		seg->brightness(seg, XCLAMP(brightness, 0, 1000));
+	if(seg && seg->setbl)
+		seg->setbl(seg, XCLAMP(brightness, 0, 1000));
+}
+
+int segdisp_get_backlight(struct segdisp_t * seg)
+{
+	if(seg && seg->getbl)
+		return seg->getbl(seg);
+	return 0;
 }
 
 int segdisp_ioctl(struct segdisp_t * seg, const char * cmd, void * arg)

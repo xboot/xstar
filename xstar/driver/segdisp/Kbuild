@@ -1,1 +1,2 @@
 obj-y += segdisp.o
+obj-$(CONFIG_DRV_SEGDISP_MAX7219) += segdisp-max7219.o

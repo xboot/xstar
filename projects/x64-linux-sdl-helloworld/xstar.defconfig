@@ -396,6 +396,7 @@ CONFIG_DRV_SD_SDHCI_SPI=y
 #
 # Segment Display Support
 #
+# CONFIG_DRV_SEGDISP_MAX7219 is not set
 # end of Segment Display Support
 
 #

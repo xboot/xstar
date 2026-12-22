@@ -17,7 +17,8 @@ struct segdisp_t {
 	void (*putstr)(struct segdisp_t * seg, const char * s);
 	void (*clear)(struct segdisp_t * seg);
 	void (*refresh)(struct segdisp_t * seg);
-	void (*brightness)(struct segdisp_t * seg, int brightness);
+	void (*setbl)(struct segdisp_t * seg, int brightness);
+	int (*getbl)(struct segdisp_t * seg);
 	int (*ioctl)(struct segdisp_t * seg, const char * cmd, void * arg);
 	void * priv;
 };
@@ -32,7 +33,8 @@ void segdisp_putch(struct segdisp_t * seg, char c);
 void segdisp_putstr(struct segdisp_t * seg, const char * s);
 void segdisp_clear(struct segdisp_t * seg);
 void segdisp_refresh(struct segdisp_t * seg);
-void segdisp_set_brightness(struct segdisp_t * seg, int brightness);
+void segdisp_set_backlight(struct segdisp_t * seg, int brightness);
+int segdisp_get_backlight(struct segdisp_t * seg);
 int segdisp_ioctl(struct segdisp_t * seg, const char * cmd, void * arg);
 
 #ifdef __cplusplus

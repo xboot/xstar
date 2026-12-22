@@ -1,3 +1,8 @@
 menu "Segment Display Support"
 
+config DRV_SEGDISP_MAX7219
+	prompt "Enable MAX7219 8-digit segment display driver"
+	bool
+	default n
+
 endmenu

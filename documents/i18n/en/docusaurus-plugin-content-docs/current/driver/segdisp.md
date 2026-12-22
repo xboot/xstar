@@ -17,7 +17,8 @@ struct segdisp_t {
     void (*putstr)(struct segdisp_t * seg, const char * s);
     void (*clear)(struct segdisp_t * seg);
     void (*refresh)(struct segdisp_t * seg);
-    void (*brightness)(struct segdisp_t * seg, int brightness);
+    void (*setbl)(struct segdisp_t * seg, int brightness);
+    int (*getbl)(struct segdisp_t * seg);
     int (*ioctl)(struct segdisp_t * seg, const char * cmd, void * arg);
     void * priv;
 };
@@ -38,35 +39,83 @@ struct segdisp_t {
 | `segdisp_putstr(seg, s)` | Output a string |
 | `segdisp_clear(seg)` | Clear the display buffer |
 | `segdisp_refresh(seg)` | Refresh cached contents to hardware |
-| `segdisp_set_brightness(seg, brightness)` | Set brightness in the `0~1000` range |
+| `segdisp_set_backlight(seg, brightness)` | Set brightness, clamped to 0–1000 |
+| `segdisp_get_backlight(seg)` | Return the brightness setting, or 0 if the device or `getbl` callback is missing |
 | `segdisp_ioctl(seg, cmd, arg)` | Execute a device-specific control command |
 
 If the driver does not implement `putstr`, `segdisp_putstr()` automatically falls back to calling `putch` one character at a time. Missing optional callbacks are ignored; `segdisp_ioctl()` returns `-1` when `ioctl` is not implemented.
 
 ## KOBJ Debug Nodes
 
-After registration, the following nodes are created under `/device/segdisp/<name>/`:
+After registration, the following nodes are created under `/sys/device/segdisp/<name>/`:
 
 | Node | Operation | Format |
 |------|------|------|
-| `cursor` | Write | `x,y`, for example `0,1` |
-| `putstr` | Write | String to display |
+| `cursor` | Write | `x,y`, for example `0,0` |
+| `text` | Write | String to display |
 | `clear` | Write | Clear the display buffer; does not refresh automatically |
 | `refresh` | Write | Any content triggers a refresh |
-| `brightness` | Write | An integer from `0~1000` |
+| `brightness` | Read/write | Brightness setting from 0 to 1000 |
 
-For example:
+The following commands display `12.34` on the MAX7219 configured below, then read back the brightness setting.
 
 ```sh
-echo '0,0' > /sys/kobj/device/segdisp/segdisp.0/cursor
-echo '12.34' > /sys/kobj/device/segdisp/segdisp.0/putstr
-echo 1 > /sys/kobj/device/segdisp/segdisp.0/clear
-echo '12.34' > /sys/kobj/device/segdisp/segdisp.0/putstr
-echo 800 > /sys/kobj/device/segdisp/segdisp.0/brightness
-echo 1 > /sys/kobj/device/segdisp/segdisp.0/refresh
+write 1 /sys/device/segdisp/segdisp-max7219.0/clear
+write 0,0 /sys/device/segdisp/segdisp-max7219.0/cursor
+write 12.34 /sys/device/segdisp/segdisp-max7219.0/text
+write 1 /sys/device/segdisp/segdisp-max7219.0/refresh
+write 800 /sys/device/segdisp/segdisp-max7219.0/brightness
+cat /sys/device/segdisp/segdisp-max7219.0/brightness
 ```
 
-`clear` only changes the display buffer maintained by the driver, similar to replacing the contents with blank characters. To make the cleared buffer visible on the hardware, call `refresh` afterward.
+## MAX7219 Eight-Digit Display
+
+### Device Tree
+
+Enable `CONFIG_DRV_SEGDISP_MAX7219=y` in the project configuration. The driver is disabled by default. Add this node to `romdisk/dtree/default.json` in your project and adjust the GPIO numbers to match your wiring.
+
+```json
+{
+    "segdisp-max7219:0": {
+        "brightness": 1000,
+        "dat-gpio": 1029,
+        "dat-gpio-config": -1,
+        "clk-gpio": 1031,
+        "clk-gpio-config": -1,
+        "cs-gpio": 1030,
+        "cs-gpio-config": -1
+    }
+}
+```
+
+Connect `dat-gpio` to DIN, `clk-gpio` to CLK, and `cs-gpio` to LOAD (CS). All three GPIOs are required. Each `*-gpio-config` property is optional and defaults to `-1`, which leaves the pin multiplexing unchanged.
+
+The initial `brightness` defaults to 1000. A value of 0 turns off the display and preserves the buffer. Values from 1 to 1000 map to 16 hardware intensity levels. Brightness changes take effect immediately. Reading the brightness returns the requested value after clamping, so a setting of 800 reads back as 800.
+
+### Displaying a Value
+
+```c
+#include <driver/segdisp/segdisp.h>
+
+void show_value(void)
+{
+    struct segdisp_t * seg = search_segdisp("segdisp-max7219.0");
+
+    if(!seg)
+        return;
+
+    segdisp_clear(seg);
+    segdisp_putstr(seg, "1234.5678");
+    segdisp_refresh(seg);
+    segdisp_set_backlight(seg, 800);
+}
+```
+
+The example uses all eight digits. To replace a value with a shorter one, clear the buffer first so that old digits do not remain visible. To blank the display, call `segdisp_clear()` followed by `segdisp_refresh()`.
+
+- The cursor moves from left to right. Valid `x` positions are 0–7. The driver ignores `y` and out-of-range `x` values. Clearing the buffer, writing `\r`, or writing `\n` returns the cursor to position 0.
+- The driver uses Code B decoding for digits, `-`, and the letters `E`, `H`, `L`, and `P` in either case. Spaces and unsupported characters each occupy one blank position.
+- A period lights the decimal point on the preceding digit without moving the cursor. At position 0, it occupies the first position by itself. After eight digits, a period can still light the last decimal point. Further ordinary characters are ignored until the cursor moves back into range.
 
 ## Driver Implementation Notes
 
