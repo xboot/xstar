@@ -31,13 +31,13 @@
  *
  * Example device tree node:
  * "segdisp-max7219:0": {
- *     "brightness": 1000,
  *     "dat-gpio": 1029,
  *     "dat-gpio-config": -1,
  *     "clk-gpio": 1031,
  *     "clk-gpio-config": -1,
  *     "cs-gpio": 1030,
  *     "cs-gpio-config": -1
+ *     "brightness": 1000
  * }
  */
 
@@ -131,6 +131,14 @@ static void segdisp_max7219_putch(struct segdisp_t * seg, char c)
 	pdat->digits[pdat->xpos++] = val;
 }
 
+static void segdisp_max7219_set(struct segdisp_t * seg, const char * name)
+{
+}
+
+static void segdisp_max7219_unset(struct segdisp_t * seg, const char * name)
+{
+}
+
 static void segdisp_max7219_clear(struct segdisp_t * seg)
 {
 	struct segdisp_max7219_pdata_t * pdat = seg->priv;
@@ -209,6 +217,8 @@ static struct device_t * segdisp_max7219_probe(struct driver_t * drv, struct dtn
 	seg->cursor = segdisp_max7219_cursor;
 	seg->putch = segdisp_max7219_putch;
 	seg->putstr = NULL;
+	seg->set = segdisp_max7219_set;
+	seg->unset = segdisp_max7219_unset;
 	seg->clear = segdisp_max7219_clear;
 	seg->refresh = segdisp_max7219_refresh;
 	seg->setbl = segdisp_max7219_setbl;

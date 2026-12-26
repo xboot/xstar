@@ -1,2 +1,4 @@
 obj-y += segdisp.o
 obj-$(CONFIG_DRV_SEGDISP_MAX7219) += segdisp-max7219.o
+obj-$(CONFIG_DRV_SEGDISP_PT6315_VFD11) += segdisp-pt6315-vfd11.o
+obj-$(CONFIG_DRV_SEGDISP_PT6315_7BT317NK) += segdisp-pt6315-7bt317nk.o

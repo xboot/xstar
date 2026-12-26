@@ -61,6 +61,20 @@ static ssize_t segdisp_write_text(struct kobj_t * kobj, void * buf, size_t size)
 	return size;
 }
 
+static ssize_t segdisp_write_set(struct kobj_t * kobj, void * buf, size_t size)
+{
+	struct segdisp_t * seg = (struct segdisp_t *)kobj->priv;
+	segdisp_set(seg, (const char *)buf);
+	return size;
+}
+
+static ssize_t segdisp_write_unset(struct kobj_t * kobj, void * buf, size_t size)
+{
+	struct segdisp_t * seg = (struct segdisp_t *)kobj->priv;
+	segdisp_unset(seg, (const char *)buf);
+	return size;
+}
+
 static ssize_t segdisp_write_clear(struct kobj_t * kobj, void * buf, size_t size)
 {
 	struct segdisp_t * seg = (struct segdisp_t *)kobj->priv;
@@ -126,6 +140,8 @@ struct device_t * register_segdisp(struct segdisp_t * seg, struct driver_t * drv
 	dev->kobj = kobj_alloc_directory(dev->name);
 	kobj_add_regular(dev->kobj, "cursor", NULL, segdisp_write_cursor, seg);
 	kobj_add_regular(dev->kobj, "text", NULL, segdisp_write_text, seg);
+	kobj_add_regular(dev->kobj, "set", NULL, segdisp_write_set, seg);
+	kobj_add_regular(dev->kobj, "unset", NULL, segdisp_write_unset, seg);
 	kobj_add_regular(dev->kobj, "clear", NULL, segdisp_write_clear, seg);
 	kobj_add_regular(dev->kobj, "refresh", NULL, segdisp_write_refresh, seg);
 	kobj_add_regular(dev->kobj, "brightness", segdisp_read_brightness, segdisp_write_brightness, seg);
@@ -180,6 +196,18 @@ void segdisp_putstr(struct segdisp_t * seg, const char * s)
 				seg->putch(seg, *s++);
 		}
 	}
+}
+
+void segdisp_set(struct segdisp_t * seg, const char * name)
+{
+	if(seg && name && seg->set)
+		seg->set(seg, name);
+}
+
+void segdisp_unset(struct segdisp_t * seg, const char * name)
+{
+	if(seg && name && seg->unset)
+		seg->unset(seg, name);
 }
 
 void segdisp_clear(struct segdisp_t * seg)

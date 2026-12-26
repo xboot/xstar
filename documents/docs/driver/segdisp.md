@@ -15,6 +15,8 @@ struct segdisp_t {
     void (*cursor)(struct segdisp_t * seg, int x, int y);
     void (*putch)(struct segdisp_t * seg, char c);
     void (*putstr)(struct segdisp_t * seg, const char * s);
+    void (*set)(struct segdisp_t * seg, const char * name);
+    void (*unset)(struct segdisp_t * seg, const char * name);
     void (*clear)(struct segdisp_t * seg);
     void (*refresh)(struct segdisp_t * seg);
     void (*setbl)(struct segdisp_t * seg, int brightness);
@@ -37,6 +39,8 @@ struct segdisp_t {
 | `segdisp_cursor(seg, x, y)` | 设置当前光标位置 |
 | `segdisp_putch(seg, c)` | 输出一个字符 |
 | `segdisp_putstr(seg, s)` | 输出字符串 |
+| `segdisp_set(seg, name)` | 点亮指定名称的图标 |
+| `segdisp_unset(seg, name)` | 熄灭指定名称的图标 |
 | `segdisp_clear(seg)` | 清空显示缓冲区 |
 | `segdisp_refresh(seg)` | 将缓存内容刷新到硬件 |
 | `segdisp_set_backlight(seg, brightness)` | 设置亮度，框架将参数限制在 0～1000 |
@@ -44,6 +48,16 @@ struct segdisp_t {
 | `segdisp_ioctl(seg, cmd, arg)` | 执行设备相关控制命令 |
 
 如果驱动没有实现 `putstr`，`segdisp_putstr()` 会自动回退为逐字符调用 `putch`。未实现的可选回调不会执行；未实现 `ioctl` 时返回 `-1`。
+
+7-BT-317NK 每次接受一个图标名称，不区分大小写。未知名称会被忽略。`wifi`、`clock`、`rec` 和 `3d` 分别控制右侧四个图标。
+
+左侧点阵支持 `pause`（暂停）、`eject`（弹出）、`alert`（感叹号）、`face`（表情）和 `wink`（眨眼）。设置新图案会自动替换当前图案，右侧图标和字符保持不变。对任意左侧图案名称调用 `segdisp_unset()` 都会清空整个左侧，无需匹配当前图案。
+
+```c
+segdisp_set(seg, "wifi");
+segdisp_set(seg, "pause");
+segdisp_refresh(seg);
+```
 
 ## KOBJ 调试节点
 
@@ -53,6 +67,8 @@ struct segdisp_t {
 |------|------|------|
 | `cursor` | 写入 | `x,y`，例如 `0,0` |
 | `text` | 写入 | 要显示的字符串 |
+| `set` | 写入 | 单个图标名称，仅在驱动实现对应回调时提供 |
+| `unset` | 写入 | 单个图标名称，仅在驱动实现对应回调时提供 |
 | `clear` | 写入 | 任意内容均清空显示缓冲区，不自动刷新 |
 | `refresh` | 写入 | 任意内容均触发刷新 |
 | `brightness` | 读写 | 亮度设置，范围为 0～1000 |

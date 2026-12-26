@@ -15,6 +15,8 @@ struct segdisp_t {
 	void (*cursor)(struct segdisp_t * seg, int x, int y);
 	void (*putch)(struct segdisp_t * seg, char c);
 	void (*putstr)(struct segdisp_t * seg, const char * s);
+	void (*set)(struct segdisp_t * seg, const char * name);
+	void (*unset)(struct segdisp_t * seg, const char * name);
 	void (*clear)(struct segdisp_t * seg);
 	void (*refresh)(struct segdisp_t * seg);
 	void (*setbl)(struct segdisp_t * seg, int brightness);
@@ -31,6 +33,8 @@ void unregister_segdisp(struct segdisp_t * seg);
 void segdisp_cursor(struct segdisp_t * seg, int x, int y);
 void segdisp_putch(struct segdisp_t * seg, char c);
 void segdisp_putstr(struct segdisp_t * seg, const char * s);
+void segdisp_set(struct segdisp_t * seg, const char * name);
+void segdisp_unset(struct segdisp_t * seg, const char * name);
 void segdisp_clear(struct segdisp_t * seg);
 void segdisp_refresh(struct segdisp_t * seg);
 void segdisp_set_backlight(struct segdisp_t * seg, int brightness);

@@ -5,4 +5,14 @@ config DRV_SEGDISP_MAX7219
 	bool
 	default n
 
+config DRV_SEGDISP_PT6315_VFD11
+	prompt "Enable PT6315 driver for VFD11 11-digit display"
+	bool
+	default n
+
+config DRV_SEGDISP_PT6315_7BT317NK
+	prompt "Enable PT6315 driver for Futaba 7-BT-317NK 6-character VFD"
+	bool
+	default n
+
 endmenu

@@ -15,6 +15,8 @@ struct segdisp_t {
     void (*cursor)(struct segdisp_t * seg, int x, int y);
     void (*putch)(struct segdisp_t * seg, char c);
     void (*putstr)(struct segdisp_t * seg, const char * s);
+    void (*set)(struct segdisp_t * seg, const char * name);
+    void (*unset)(struct segdisp_t * seg, const char * name);
     void (*clear)(struct segdisp_t * seg);
     void (*refresh)(struct segdisp_t * seg);
     void (*setbl)(struct segdisp_t * seg, int brightness);
@@ -37,6 +39,8 @@ struct segdisp_t {
 | `segdisp_cursor(seg, x, y)` | Set the current cursor position |
 | `segdisp_putch(seg, c)` | Output one character |
 | `segdisp_putstr(seg, s)` | Output a string |
+| `segdisp_set(seg, name)` | Turn on a named indicator |
+| `segdisp_unset(seg, name)` | Turn off a named indicator |
 | `segdisp_clear(seg)` | Clear the display buffer |
 | `segdisp_refresh(seg)` | Refresh cached contents to hardware |
 | `segdisp_set_backlight(seg, brightness)` | Set brightness, clamped to 0–1000 |
@@ -44,6 +48,16 @@ struct segdisp_t {
 | `segdisp_ioctl(seg, cmd, arg)` | Execute a device-specific control command |
 
 If the driver does not implement `putstr`, `segdisp_putstr()` automatically falls back to calling `putch` one character at a time. Missing optional callbacks are ignored; `segdisp_ioctl()` returns `-1` when `ioctl` is not implemented.
+
+The 7-BT-317NK accepts one case-insensitive name per call and ignores unknown names. Use `wifi`, `clock`, `rec` and `3d` to control the four right-side indicators independently.
+
+The left matrix supports `pause`, `eject`, `alert` (exclamation mark), `face` and `wink`. Setting a pattern replaces the current one without affecting the right-side indicators or text. Calling `segdisp_unset()` with any left-side pattern name clears the entire left panel, regardless of the current pattern.
+
+```c
+segdisp_set(seg, "wifi");
+segdisp_set(seg, "pause");
+segdisp_refresh(seg);
+```
 
 ## KOBJ Debug Nodes
 
@@ -53,6 +67,8 @@ After registration, the following nodes are created under `/sys/device/segdisp/<
 |------|------|------|
 | `cursor` | Write | `x,y`, for example `0,0` |
 | `text` | Write | String to display |
+| `set` | Write | One indicator name (optional node) |
+| `unset` | Write | One indicator name (optional node) |
 | `clear` | Write | Clear the display buffer; does not refresh automatically |
 | `refresh` | Write | Any content triggers a refresh |
 | `brightness` | Read/write | Brightness setting from 0 to 1000 |
