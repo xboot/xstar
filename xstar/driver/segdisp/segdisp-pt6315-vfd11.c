@@ -205,8 +205,8 @@ static void segdisp_pt6315_vfd11_refresh(struct segdisp_t * seg)
 	for(int i = 0; i < 11; i++)
 	{
 		uint16_t val = pdat->digits[i];
-		pt6315_write(pdat, val & 0xff);
-		pt6315_write(pdat, val >> 8);
+		pt6315_write(pdat, (val >> 0) & 0xff);
+		pt6315_write(pdat, (val >> 8) & 0xff);
 		pt6315_write(pdat, 0);
 	}
 	pt6315_deselect(pdat);

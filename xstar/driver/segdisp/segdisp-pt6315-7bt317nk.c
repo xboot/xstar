@@ -260,9 +260,9 @@ static void segdisp_pt6315_7bt317nk_refresh(struct segdisp_t * seg)
 	for(int i = 0; i < 7; i++)
 	{
 		uint32_t val = pdat->digits[i];
-		pt6315_write(pdat, val & 0xff);
-		pt6315_write(pdat, val >> 8);
-		pt6315_write(pdat, val >> 16);
+		pt6315_write(pdat, (val >>  0) & 0xff);
+		pt6315_write(pdat, (val >>  8) & 0xff);
+		pt6315_write(pdat, (val >> 16) & 0xff);
 	}
 	pt6315_deselect(pdat);
 }
