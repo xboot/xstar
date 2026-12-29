@@ -30,15 +30,20 @@ static void vision_callback_gray(void * data, int x0, int y0, void * gray, int w
 		struct vision_t * v;
 		uint8_t gray;
 	} * ctx = data;
-	uint8_t * p, * q = &((uint8_t *)vision_get_datas(ctx->v))[y0 * vision_get_width(ctx->v) + x0];
-	uint8_t * pgray, * qgray = gray;
-	int w = XMIN(width, vision_get_width(ctx->v) - x0);
-	int h = XMIN(height, vision_get_height(ctx->v) - y0);
-	int x, y;
+	int stride = vision_get_width(ctx->v);
+	int left = XMAX(x0, 0);
+	int top = XMAX(y0, 0);
+	int right = XMIN(x0 + width, stride);
+	int bottom = XMIN(y0 + height, vision_get_height(ctx->v));
 
-	for(y = 0; y < h; y++, qgray += width, q += vision_get_width(ctx->v))
+	if((left >= right) || (top >= bottom))
+		return;
+
+	for(int y = top; y < bottom; y++)
 	{
-		for(x = 0, pgray = qgray, p = q; x < w; x++, pgray++, p++)
+		uint8_t * p = (uint8_t *)vision_get_datas(ctx->v) + y * stride + left;
+		uint8_t * pgray = (uint8_t *)gray + (y - y0) * width + (left - x0);
+		for(int x = left; x < right; x++, pgray++, p++)
 		{
 			uint8_t alpha = *pgray;
 			if(alpha > 0)
@@ -60,17 +65,22 @@ static void vision_callback_rgb(void * data, int x0, int y0, void * gray, int wi
 		uint8_t g;
 		uint8_t b;
 	} * ctx = data;
-	uint8_t * pr, * qr = &((uint8_t *)vision_get_datas(ctx->v))[vision_get_npixel(ctx->v) * 0 + y0 * vision_get_width(ctx->v) + x0];
-	uint8_t * pg, * qg = &((uint8_t *)vision_get_datas(ctx->v))[vision_get_npixel(ctx->v) * 1 + y0 * vision_get_width(ctx->v) + x0];
-	uint8_t * pb, * qb = &((uint8_t *)vision_get_datas(ctx->v))[vision_get_npixel(ctx->v) * 2 + y0 * vision_get_width(ctx->v) + x0];
-	uint8_t * pgray, * qgray = gray;
-	int w = XMIN(width, vision_get_width(ctx->v) - x0);
-	int h = XMIN(height, vision_get_height(ctx->v) - y0);
-	int x, y;
+	int stride = vision_get_width(ctx->v);
+	int left = XMAX(x0, 0);
+	int top = XMAX(y0, 0);
+	int right = XMIN(x0 + width, stride);
+	int bottom = XMIN(y0 + height, vision_get_height(ctx->v));
 
-	for(y = 0; y < h; y++, qgray += width, qr += vision_get_width(ctx->v), qg += vision_get_width(ctx->v), qb += vision_get_width(ctx->v))
+	if((left >= right) || (top >= bottom))
+		return;
+
+	for(int y = top; y < bottom; y++)
 	{
-		for(x = 0, pgray = qgray, pr = qr, pg = qg, pb = qb; x < w; x++, pgray++, pr++, pg++, pb++)
+		uint8_t * pr = (uint8_t *)vision_get_datas(ctx->v) + y * stride + left;
+		uint8_t * pg = pr + vision_get_npixel(ctx->v);
+		uint8_t * pb = pg + vision_get_npixel(ctx->v);
+		uint8_t * pgray = (uint8_t *)gray + (y - y0) * width + (left - x0);
+		for(int x = left; x < right; x++, pgray++, pr++, pg++, pb++)
 		{
 			uint8_t alpha = *pgray;
 			if(alpha > 0)

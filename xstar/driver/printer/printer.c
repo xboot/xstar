@@ -297,18 +297,19 @@ static void printer_callback(void * data, int x0, int y0, void * gray, int width
 		int w;
 		int h;
 	} * ctx = data;
-	uint8_t * p, * q = &ctx->pixels[y0 * ctx->w + x0];
-	uint8_t * pgray, * qgray = gray;
-	int w = XMIN(width, ctx->w - x0);
-	int h = XMIN(height, ctx->h - y0);
-	int x, y;
+	int left = XMAX(x0, 0);
+	int top = XMAX(y0, 0);
+	int right = XMIN(x0 + width, ctx->w);
+	int bottom = XMIN(y0 + height, ctx->h);
 
-	for(y = 0; y < h; y++, qgray += width, q += ctx->w)
+	if((left >= right) || (top >= bottom))
+		return;
+
+	for(int y = top; y < bottom; y++)
 	{
-		for(x = 0, pgray = qgray, p = q; x < w; x++, pgray++, p++)
-		{
-			*p = *pgray;
-		}
+		uint8_t * dst = ctx->pixels + y * ctx->w + left;
+		uint8_t * src = (uint8_t *)gray + (y - y0) * width + (left - x0);
+		xos_memcpy(dst, src, right - left);
 	}
 }
 
