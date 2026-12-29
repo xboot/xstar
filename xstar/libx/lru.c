@@ -180,16 +180,9 @@ struct lru_t * lru_alloc(size_t maxbytes, void (*cb)(struct lru_t *, const char 
 
 void lru_free(struct lru_t * l)
 {
-	struct lru_item_t * item;
-
 	if(l)
 	{
-		item = l->head;
-		while(item)
-		{
-			lru_remove_item(l, item);
-			item = l->head;
-		}
+		lru_clear(l);
 		xos_mem_free(l->table);
 		xos_mem_free(l);
 	}
@@ -265,4 +258,13 @@ int lru_remove(struct lru_t * l, const char * key, int nkey)
 		return 1;
 	}
 	return 0;
+}
+
+void lru_clear(struct lru_t * l)
+{
+	if(l)
+	{
+		while(l->head)
+			lru_remove_item(l, l->head);
+	}
 }

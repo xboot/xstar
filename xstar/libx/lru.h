@@ -31,6 +31,7 @@ void lru_free(struct lru_t * l);
 int lru_get(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_set(struct lru_t * l, const char * key, int nkey, void * buf, int nbuf);
 int lru_remove(struct lru_t * l, const char * key, int nkey);
+void lru_clear(struct lru_t * l);
 
 #ifdef __cplusplus
 }
