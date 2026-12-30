@@ -11,6 +11,11 @@ Unlike `framebuffer`, it does not require RGB surfaces or color-to-monochrome di
 ## Structure
 
 ```c
+enum monochrome_color_t {
+    MONOCHROME_COLOR_DARK = 0,
+    MONOCHROME_COLOR_LIGHT = 1,
+};
+
 struct monochrome_t {
     char * name;
 
@@ -21,12 +26,12 @@ struct monochrome_t {
     int (*getbl)(struct monochrome_t * mono);
 
     void (*setpixel)(struct monochrome_t * mono,
-            unsigned int x, unsigned int y, unsigned char pixel);
+            unsigned int x, unsigned int y, enum monochrome_color_t c);
     void (*blit)(struct monochrome_t * mono, unsigned char * buf,
             unsigned int x, unsigned int y,
             unsigned int w, unsigned int h,
             unsigned int stride);
-    void (*clear)(struct monochrome_t * mono, unsigned char pixel);
+    void (*clear)(struct monochrome_t * mono, enum monochrome_color_t c);
     void (*refresh)(struct monochrome_t * mono,
             unsigned int x, unsigned int y,
             unsigned int w, unsigned int h);
@@ -38,7 +43,7 @@ struct monochrome_t {
 
 `name` is the device name. `width` and `height` are the pixel resolution, while `pwidth` and `pheight` are the physical dimensions in millimeters. `priv` stores hardware-driver private data.
 
-Every callback receives the current `monochrome_t` object as its first argument. A pixel value of `0` means off; any non-zero value means on.
+Every callback receives the current `monochrome_t` object as its first argument. Use `MONOCHROME_COLOR_DARK` (off) or `MONOCHROME_COLOR_LIGHT` (on) for the color argument `c`.
 
 ## Bitmap Layout
 
@@ -60,9 +65,15 @@ A 10-pixel-wide bitmap therefore requires at least 2 bytes per row, so `stride` 
 | `search_first_monochrome()` | Find the first monochrome display |
 | `register_monochrome(mono, drv)` | Register a monochrome display |
 | `unregister_monochrome(mono)` | Unregister a monochrome display |
-| `monochrome_setpixel(mono, x, y, pixel)` | Set one pixel |
+| `monochrome_setpixel(mono, x, y, c)` | Set one pixel |
 | `monochrome_blit(mono, buf, x, y, w, h, stride)` | Write a packed 1bpp bitmap region |
-| `monochrome_clear(mono, pixel)` | Fill the display with the specified pixel value |
+| `monochrome_clear(mono, c)` | Fill the display with the specified pixel value |
+| `monochrome_hline(mono, x, y, w, c)` | Draw a horizontal line |
+| `monochrome_vline(mono, x, y, h, c)` | Draw a vertical line |
+| `monochrome_rectangle(mono, x, y, w, h, thickness, c)` | Draw a rectangle, filled when `thickness` is zero |
+| `monochrome_xbitmap(mono, x, y, width, height, pixels, c)` | Draw set bits only, leaving other pixels unchanged |
+| `monochrome_text(mono, x, y, wrap, family, style, size, c, fmt, ...)` | Draw formatted text in color `c` |
+| `monochrome_icon(mono, x, y, family, size, code, c)` | Draw an icon in color `c` |
 | `monochrome_refresh(mono, x, y, w, h)` | Refresh a region to hardware |
 | `monochrome_set/get_backlight(mono, brightness)` | Set/get backlight brightness |
 | `monochrome_ioctl(mono, cmd, arg)` | Execute a device-specific control command |

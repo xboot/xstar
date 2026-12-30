@@ -119,14 +119,14 @@ static void mono_ssd1315_initial(struct mono_ssd1315_pdata_t * pdat)
 	mono_ssd1315_write(pdat->dev, 0x80, (uint8_t[]){ 0xaf }, 1);
 }
 
-static void mono_ssd1315_setpixel(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned char pixel)
+static void mono_ssd1315_setpixel(struct monochrome_t * mono, unsigned int x, unsigned int y, enum monochrome_color_t c)
 {
 	struct mono_ssd1315_pdata_t * pdat = (struct mono_ssd1315_pdata_t *)mono->priv;
 
 	if((x < 128) && (y < 64))
 	{
 		uint8_t mask = 1 << (y & 0x7);
-		if(pixel)
+		if(c == MONOCHROME_COLOR_LIGHT)
 			pdat->buffer[(y >> 3) * 128 + x] |= mask;
 		else
 			pdat->buffer[(y >> 3) * 128 + x] &= ~mask;
@@ -160,10 +160,10 @@ static void mono_ssd1315_blit(struct monochrome_t * mono, unsigned char * buf, u
 	}
 }
 
-static void mono_ssd1315_clear(struct monochrome_t * mono, unsigned char pixel)
+static void mono_ssd1315_clear(struct monochrome_t * mono, enum monochrome_color_t c)
 {
 	struct mono_ssd1315_pdata_t * pdat = (struct mono_ssd1315_pdata_t *)mono->priv;
-	xos_memset(pdat->buffer, pixel ? 0xff : 0x00, sizeof(pdat->buffer));
+	xos_memset(pdat->buffer, (c == MONOCHROME_COLOR_LIGHT) ? 0xff : 0x00, sizeof(pdat->buffer));
 }
 
 static void mono_ssd1315_refresh(struct monochrome_t * mono, unsigned int x, unsigned int y, unsigned int w, unsigned int h)
@@ -267,7 +267,7 @@ static struct device_t * mono_ssd1315_probe(struct driver_t * drv, struct dtnode
 	mono->priv = pdat;
 
 	mono_ssd1315_initial(pdat);
-	mono_ssd1315_clear(mono, 0);
+	mono_ssd1315_clear(mono, MONOCHROME_COLOR_DARK);
 	mono_ssd1315_refresh(mono, 0, 0, 128, 64);
 
 	dev = register_monochrome(mono, drv);

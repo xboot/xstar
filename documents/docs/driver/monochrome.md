@@ -11,6 +11,11 @@
 ## 结构体
 
 ```c
+enum monochrome_color_t {
+    MONOCHROME_COLOR_DARK = 0,
+    MONOCHROME_COLOR_LIGHT = 1,
+};
+
 struct monochrome_t {
     char * name;
 
@@ -21,12 +26,12 @@ struct monochrome_t {
     int (*getbl)(struct monochrome_t * mono);
 
     void (*setpixel)(struct monochrome_t * mono,
-            unsigned int x, unsigned int y, unsigned char pixel);
+            unsigned int x, unsigned int y, enum monochrome_color_t c);
     void (*blit)(struct monochrome_t * mono, unsigned char * buf,
             unsigned int x, unsigned int y,
             unsigned int w, unsigned int h,
             unsigned int stride);
-    void (*clear)(struct monochrome_t * mono, unsigned char pixel);
+    void (*clear)(struct monochrome_t * mono, enum monochrome_color_t c);
     void (*refresh)(struct monochrome_t * mono,
             unsigned int x, unsigned int y,
             unsigned int w, unsigned int h);
@@ -38,7 +43,7 @@ struct monochrome_t {
 
 `name` 是设备名称；`width` 和 `height` 是像素分辨率；`pwidth` 和 `pheight` 是毫米单位的物理尺寸。`priv` 保存具体硬件驱动的私有数据。
 
-所有回调的第一个参数都是当前 `monochrome_t` 对象。像素值为 `0` 表示关闭像素，非 `0` 表示点亮像素。
+所有回调的第一个参数都是当前 `monochrome_t` 对象。颜色参数 `c` 取 `MONOCHROME_COLOR_DARK`（灭）或 `MONOCHROME_COLOR_LIGHT`（亮）。
 
 ## 位图布局
 
@@ -60,9 +65,15 @@ struct monochrome_t {
 | `search_first_monochrome()` | 查找第一个单色显示设备 |
 | `register_monochrome(mono, drv)` | 注册单色显示设备 |
 | `unregister_monochrome(mono)` | 注销单色显示设备 |
-| `monochrome_setpixel(mono, x, y, pixel)` | 设置单个像素 |
+| `monochrome_setpixel(mono, x, y, c)` | 设置单个像素 |
 | `monochrome_blit(mono, buf, x, y, w, h, stride)` | 写入打包的 1bpp 位图区域 |
-| `monochrome_clear(mono, pixel)` | 使用指定像素值清空显示内容 |
+| `monochrome_clear(mono, c)` | 使用指定像素值清空显示内容 |
+| `monochrome_hline(mono, x, y, w, c)` | 绘制水平线 |
+| `monochrome_vline(mono, x, y, h, c)` | 绘制垂直线 |
+| `monochrome_rectangle(mono, x, y, w, h, thickness, c)` | 绘制矩形，`thickness` 为 0 时填充 |
+| `monochrome_xbitmap(mono, x, y, width, height, pixels, c)` | 只绘制位值为 1 的像素，其余像素保持不变 |
+| `monochrome_text(mono, x, y, wrap, family, style, size, c, fmt, ...)` | 使用颜色 `c` 绘制格式化文本 |
+| `monochrome_icon(mono, x, y, family, size, code, c)` | 使用颜色 `c` 绘制图标 |
 | `monochrome_refresh(mono, x, y, w, h)` | 刷新指定区域到硬件 |
 | `monochrome_set/get_backlight(mono, brightness)` | 设置/读取背光亮度 |
 | `monochrome_ioctl(mono, cmd, arg)` | 执行设备相关控制命令 |
