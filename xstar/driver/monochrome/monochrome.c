@@ -226,11 +226,6 @@ void monochrome_xbitmap(struct monochrome_t * mono, unsigned int x, unsigned int
 	}
 }
 
-struct monochrome_font_context_t {
-	struct monochrome_t * mono;
-	enum monochrome_color_t c;
-};
-
 static void monochrome_font_callback(void * data, int x, int y, void * bitmap, int width, int height)
 {
 	struct {
